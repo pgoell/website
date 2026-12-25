@@ -398,6 +398,33 @@ export function SongLibrary() {
           </ul>
         </section>
       )}
+      {library.rejected.length > 0 && (
+        <details className={s.rules}>
+          <summary>{t("rejected", { count: library.rejected.length })}</summary>
+          <ul className={s.songs}>
+            {library.rejected.map((asked) => (
+              <li key={asked.n} className={s.song}>
+                <span className={s.cell}>{asked.artist}</span>
+                <span className={s.cell}>{asked.title}</span>
+                <span className={s.cell}>{asked.year}</span>
+                <span className={s.rowActions}>
+                  <Listen id={asked.id} {...listening} />
+                  <button
+                    type="button"
+                    className={s.linkButton}
+                    disabled={busy}
+                    onClick={() =>
+                      change({ type: "restoreSuggestion", n: asked.n })
+                    }
+                  >
+                    {t("restore")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {genre && (
         <section className={s.section} key={genre.id}>

@@ -27,15 +27,21 @@ export async function readLibrary(sql: Sql, admin: boolean): Promise<Library> {
     FROM bingo.song JOIN bingo.song_genre ON song_id = id
     GROUP BY id ORDER BY year, artist, title`;
   const suggestions = admin
-    ? await sql<Suggestion[]>`
-        SELECT n, song_id AS id, title, artist, year, genre_id AS genre, by
-        FROM bingo.suggestion ORDER BY n`
+    ? await sql<(Suggestion & { rejected: boolean })[]>`
+        SELECT n, song_id AS id, title, artist, year, genre_id AS genre, by,
+          rejected_at IS NOT NULL AS rejected
+        FROM bingo.suggestion ORDER BY rejected_at DESC, n`
     : [];
+  const which = (no: boolean): Suggestion[] =>
+    suggestions
+      .filter((s) => s.rejected === no)
+      .map(({ rejected: _, ...suggestion }) => suggestion);
   return {
     admin,
     genres: [...genres],
     songs: [...songs],
-    suggestions: [...suggestions],
+    suggestions: which(false),
+    rejected: which(true),
   };
 }
 
@@ -93,8 +99,8 @@ async function isTwin(
 
 /**
  * Keeps a suggestion for the admins. False when it breaks a rule (`rules.ts`),
- * the song is on that list or suggested for it already, the list is gone, or
- * too many wait.
+ * the song is on that list, suggested for it already or was rejected, the list
+ * is gone, or too many wait.
  */
 export async function suggest(sql: Sql, ask: SuggestRequest): Promise<boolean> {
   if (isOtherVersion(ask.title) || (await isTwin(sql, ask, true))) return false;
@@ -103,7 +109,11 @@ export async function suggest(sql: Sql, ask: SuggestRequest): Promise<boolean> {
     SELECT ${ask.id}, ${ask.title}, ${ask.artist}, ${ask.year}, id, ${ask.by}
     FROM bingo.genre
     WHERE id = ${ask.genre}
-      AND (SELECT count(*) FROM bingo.suggestion) < ${SUGGESTIONS_MAX}
+      AND (SELECT count(*) FROM bingo.suggestion WHERE rejected_at IS NULL)
+        < ${SUGGESTIONS_MAX}
+      AND NOT EXISTS (
+        SELECT 1 FROM bingo.suggestion
+        WHERE song_id = ${ask.id} AND rejected_at IS NOT NULL)
       AND NOT EXISTS (
         SELECT 1 FROM bingo.song_genre
         WHERE song_id = ${ask.id} AND genre_id = ${ask.genre})
@@ -120,8 +130,8 @@ export function parseLibraryAction(body: unknown): LibraryAction | null {
   const name = text(b.name, GENRE_NAME_MAX);
   const genre = text(b.genre, 40);
   const n = Number.isInteger(b.n) ? (b.n as number) : null;
-  if (b.type === "rejectSuggestion")
-    return n === null ? null : { type: "rejectSuggestion", n };
+  if (b.type === "rejectSuggestion" || b.type === "restoreSuggestion")
+    return n === null ? null : { type: b.type, n };
   if (b.type === "acceptSuggestion") {
     const song = songOf(b);
     return n === null || !genre || !song
@@ -173,7 +183,11 @@ export async function changeLibrary(
   try {
     await sql.begin(async (tx) => {
       if (action.type === "rejectSuggestion")
-        await tx`DELETE FROM bingo.suggestion WHERE n = ${action.n}`;
+        await tx`
+          UPDATE bingo.suggestion SET rejected_at = now() WHERE n = ${action.n}`;
+      else if (action.type === "restoreSuggestion")
+        await tx`
+          UPDATE bingo.suggestion SET rejected_at = NULL WHERE n = ${action.n}`;
       else if (action.type === "acceptSuggestion") {
         const [asked] = await tx<{ id: string }[]>`
           DELETE FROM bingo.suggestion WHERE n = ${action.n}
@@ -190,6 +204,10 @@ export async function changeLibrary(
           INSERT INTO bingo.song_genre (song_id, genre_id)
           VALUES (${asked.id}, ${action.genre}) ON CONFLICT DO NOTHING`;
       } else if (action.type === "addSong") {
+        // An admin adds it after all: it no longer counts as rejected.
+        await tx`
+          DELETE FROM bingo.suggestion
+          WHERE song_id = ${action.id} AND rejected_at IS NOT NULL`;
         await tx`
           INSERT INTO bingo.song (id, title, artist, year)
           VALUES (${action.id}, ${action.title}, ${action.artist},

@@ -492,7 +492,7 @@
         "keep": "Keep it",
         "link": "See the song lists and suggest songs",
         "errors": {
-          "taken": "That is there already, or it breaks a rule.",
+          "taken": "That is there already, was rejected, or breaks a rule.",
           "failed": "That did not work. Try again.",
           "busy": "Spotify takes no more searches for now. Paste the song's Spotify link instead."
         },
@@ -525,14 +525,17 @@
           "decade": "{decade}s",
           "most": "Most songs:"
         },
-        "linkPlaceholder": "Spotify link of the song"
+        "linkPlaceholder": "Spotify link of the song",
+        "rejected": "Rejected songs · {count}",
+        "restore": "Put back"
       },
       "player": {
         "label": "Player",
         "play": "Play",
         "pause": "Pause",
         "position": "Position in the song",
-        "secret": "Which song is this?"
+        "secret": "Which song is this?",
+        "volume": "Volume"
       }
     }
   },
