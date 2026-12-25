@@ -2,40 +2,53 @@ import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { changeLibrary, parseLibraryAction, readLibrary } from "../library";
 import { migrate } from "../schema";
-import list from "../songs.json";
+import seed from "../songs.json";
+
+const seedCount = seed.length;
 
 describe("parseLibraryAction", () => {
-  const song = {
-    id: "abc123",
-    title: "T",
-    artist: "A",
-    year: 1999,
-    genre: "pop",
-  };
+  const song = { id: "abc123", title: "T", artist: "A", year: 1999 };
 
   it("reads the changes and trims their words", () => {
     expect(
-      parseLibraryAction({ type: "addSong", ...song, title: " T " }),
-    ).toEqual({ type: "addSong", ...song });
+      parseLibraryAction({
+        type: "addSong",
+        ...song,
+        title: " T ",
+        genre: "pop",
+      }),
+    ).toEqual({ type: "addSong", ...song, genre: "pop" });
+    expect(
+      parseLibraryAction({ type: "editSong", ...song, genre: "x" }),
+    ).toEqual({
+      type: "editSong",
+      ...song,
+    });
+    expect(
+      parseLibraryAction({
+        type: "listSong",
+        id: "abc123",
+        genre: "pop",
+        on: false,
+      }),
+    ).toEqual({ type: "listSong", id: "abc123", genre: "pop", on: false });
     expect(
       parseLibraryAction({ type: "addGenre", name: " Schlager " }),
     ).toEqual({
       type: "addGenre",
       name: "Schlager",
     });
-    expect(parseLibraryAction({ type: "removeSong", id: "abc123" })).toEqual({
-      type: "removeSong",
-      id: "abc123",
-    });
   });
 
   it("refuses anything else", () => {
     for (const body of [
       null,
-      { type: "addSong", ...song, year: "1999" },
-      { type: "addSong", ...song, year: 1850 },
-      { type: "addSong", ...song, id: "a b" },
+      { type: "addSong", ...song },
+      { type: "addSong", ...song, genre: "pop", year: "1999" },
+      { type: "addSong", ...song, genre: "pop", year: 1850 },
+      { type: "addSong", ...song, genre: "pop", id: "a b" },
       { type: "editSong", ...song, title: "" },
+      { type: "listSong", id: "abc123", genre: "pop" },
       { type: "addGenre", name: "x".repeat(31) },
       { type: "renameGenre", id: "pop" },
       { type: "dropEverything" },
@@ -69,25 +82,33 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
   it("starts as the song file", async () => {
     const library = await readLibrary(sql);
     expect(library.genres).toHaveLength(8);
-    expect(library.songs).toHaveLength(list.length);
+    expect(library.songs).toHaveLength(seedCount);
+    expect(library.songs.every((s) => s.genres.length === 1)).toBe(true);
   });
 
-  it("adds, corrects, moves and removes songs and lists", async () => {
-    expect(
-      await changeLibrary(sql, { type: "addGenre", name: "Schlager & Co" }),
-    ).toBe(true);
-    expect(
-      await changeLibrary(sql, { type: "addGenre", name: "Schlager & Co" }),
-    ).toBe(false);
+  it("keeps a song on several lists, and until its last list goes", async () => {
+    const add = (name: string) =>
+      changeLibrary(sql, { type: "addGenre", name });
+    expect(await add("Schlager & Co")).toBe(true);
+    expect(await add("Schlager & Co")).toBe(false);
     const song = {
       id: "newtrack1",
       title: "Griechischer Wein",
       artist: "Udo Jürgens",
       year: 1974,
-      genre: "schlager-co",
     };
-    expect(await changeLibrary(sql, { type: "addSong", ...song })).toBe(true);
-    expect(await changeLibrary(sql, { type: "addSong", ...song })).toBe(false);
+    const find = async () =>
+      (await readLibrary(sql)).songs.find((s) => s.id === "newtrack1");
+    const list = (genre: string, on: boolean) =>
+      changeLibrary(sql, { type: "listSong", id: "newtrack1", genre, on });
+
+    expect(
+      await changeLibrary(sql, {
+        type: "addSong",
+        ...song,
+        genre: "schlager-co",
+      }),
+    ).toBe(true);
     expect(
       await changeLibrary(sql, {
         type: "addSong",
@@ -96,27 +117,44 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
         genre: "nope",
       }),
     ).toBe(false);
+    expect(
+      (await readLibrary(sql)).songs.find((s) => s.id === "x"),
+    ).toBeUndefined();
 
+    // On a second list it is one song still, with one year.
+    await changeLibrary(sql, {
+      type: "addSong",
+      ...song,
+      year: 2001,
+      genre: "deutsch",
+    });
+    await list("oldies", true);
+    expect((await find())?.genres.sort()).toEqual([
+      "deutsch",
+      "oldies",
+      "schlager-co",
+    ]);
+    expect((await find())?.year).toBe(1974);
     await changeLibrary(sql, { type: "editSong", ...song, year: 1975 });
+    expect((await find())?.year).toBe(1975);
+
     await changeLibrary(sql, {
       type: "renameGenre",
       id: "schlager-co",
       name: "Schlager",
     });
-    let library = await readLibrary(sql);
-    expect(library.genres.at(-1)).toEqual({
+    expect((await readLibrary(sql)).genres.at(-1)).toEqual({
       id: "schlager-co",
       name: "Schlager",
     });
-    expect(library.songs.find((s) => s.id === "newtrack1")?.year).toBe(1975);
 
+    // A list goes: the song stays where else it is, and goes with its last.
     await changeLibrary(sql, { type: "removeGenre", id: "schlager-co" });
-    library = await readLibrary(sql);
-    expect(library.genres).toHaveLength(8);
-    expect(library.songs.find((s) => s.id === "newtrack1")).toBeUndefined();
-
-    const first = library.songs[0]?.id as string;
-    await changeLibrary(sql, { type: "removeSong", id: first });
-    expect((await readLibrary(sql)).songs).toHaveLength(list.length - 1);
+    expect((await find())?.genres.sort()).toEqual(["deutsch", "oldies"]);
+    await list("oldies", false);
+    expect((await find())?.genres).toEqual(["deutsch"]);
+    await list("deutsch", false);
+    expect(await find()).toBeUndefined();
+    expect((await readLibrary(sql)).songs).toHaveLength(seedCount);
   });
 });

@@ -444,4 +444,18 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     await act(sql, code, { type: "spin" }, HOST);
     expect((await view(null)).song).toBeNull();
   });
+
+  it("draws a song that is on two lists from either", async () => {
+    const [song] = await sql<{ id: string }[]>`
+      SELECT song_id AS id FROM bingo.song_genre WHERE genre_id = 'pop' LIMIT 1`;
+    const id = song?.id as string;
+    await sql`DELETE FROM bingo.genre WHERE id = 'rock'`;
+    await sql`INSERT INTO bingo.genre (id, name) VALUES ('rock', 'Rock')`;
+    await sql`
+      INSERT INTO bingo.song_genre (song_id, genre_id) VALUES (${id}, 'rock')`;
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "genres", genres: ["rock"] }, HOST);
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    expect(await songToPlay(sql, code)).toBe(id);
+  });
 });

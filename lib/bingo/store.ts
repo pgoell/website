@@ -301,7 +301,9 @@ export async function act(
       const [drawn] = action.device
         ? await tx<{ id: string }[]>`
             SELECT id FROM bingo.song
-            WHERE ${room.genres.length === 0} OR genre = ANY(${room.genres})
+            WHERE ${room.genres.length === 0} OR EXISTS (
+              SELECT 1 FROM bingo.song_genre
+              WHERE song_id = song.id AND genre_id = ANY(${room.genres}))
             ORDER BY id = ANY(${room.played}), random() LIMIT 1`
         : [];
       const song = drawn?.id ?? null;
