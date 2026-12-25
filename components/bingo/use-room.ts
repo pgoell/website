@@ -36,6 +36,8 @@ export interface UseRoomResult {
   toLobby: (keep: boolean) => Promise<void>;
   kick: (seat: number) => Promise<void>;
   close: () => Promise<void>;
+  /** Give the others ten seconds more to guess. */
+  hurry: () => Promise<void>;
   /** Ask the others to let the own guess count. */
   appeal: () => Promise<void>;
   /** Vote on the appeal of the player in this seat. */
@@ -237,6 +239,10 @@ export function useRoom(code: string): UseRoomResult {
     [act],
   );
   const close = useCallback(() => act({ type: "close" }), [act]);
+  const hurry = useCallback(async () => {
+    const player = playerIdRef.current;
+    if (player) await act({ type: "hurry", player });
+  }, [act]);
   const appeal = useCallback(async () => {
     const player = playerIdRef.current;
     if (player) await act({ type: "appeal", player });
@@ -273,6 +279,7 @@ export function useRoom(code: string): UseRoomResult {
     toLobby,
     kick,
     close,
+    hurry,
     appeal,
     vote,
     mark,

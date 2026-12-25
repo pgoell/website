@@ -464,7 +464,8 @@
         "samePlayers": "Same players",
         "newPlayers": "Empty the lobby",
         "kick": "Remove",
-        "close": "Close the room"
+        "close": "Close the room",
+        "hurry": "Give the others 10 seconds"
       },
       "library": {
         "title": "Song lists",

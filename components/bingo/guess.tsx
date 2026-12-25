@@ -1,9 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ANSWER_MAX, CATEGORY, type Color } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
+
+/** How long before the end an unsent guess goes in, so it arrives in time. */
+const HAND_IN_MS = 700;
 
 const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
 
@@ -14,17 +17,34 @@ const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
 export function Guess({
   color,
   mine,
+  endsIn,
   onAnswer,
 }: {
   color: Color;
   /** The guess already sent. */
   mine: string | null;
+  /** Milliseconds left, while a countdown runs. */
+  endsIn: number | null;
   onAnswer: (text: string) => void;
 }) {
   const t = useTranslations("games.bingo.room");
   const [text, setText] = useState(mine ?? "");
   const category = CATEGORY[color];
   const year = category === "year" || category === "yearRange";
+
+  // Time is up: what stands in the field goes in, sent or not.
+  const last = useRef(() => {});
+  last.current = () => {
+    if (text.trim() && text.trim() !== mine) onAnswer(text);
+  };
+  useEffect(() => {
+    if (endsIn === null) return;
+    const timer = setTimeout(
+      () => last.current(),
+      Math.max(0, endsIn - HAND_IN_MS),
+    );
+    return () => clearTimeout(timer);
+  }, [endsIn]);
 
   if (category === "decade")
     return (

@@ -417,6 +417,36 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     expect(await viewRoom(sql, code, null, HOST)).toBeNull();
   });
 
+  it("lets a player with a guess give the others ten seconds", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    const hurry = (player: string) =>
+      act(sql, code, { type: "hurry", player }, null);
+    const guess = (player: string) =>
+      act(sql, code, { type: "answer", player, text: "1901" }, null);
+
+    expect(await hurry(ana)).toBe("refused");
+    await guess(ana);
+    expect(await hurry(ben)).toBe("refused");
+    expect(await hurry(ana)).toBeNull();
+    expect(await hurry(ana)).toBe("refused");
+    expect((await view(ben)).revealIn).toBeGreaterThan(8000);
+
+    // The last guess still gets in, and cuts the wait to the countdown.
+    expect(await guess(ben)).toBeNull();
+    const all = await view(ben);
+    expect(all.song).toBe("hidden");
+    expect(all.revealIn).toBeLessThanOrEqual(5000);
+    await pass();
+    expect(await hurry(ana)).toBe("refused");
+    expect((await view(ben)).players.map((p) => p.answer)).toEqual([
+      "1901",
+      "1901",
+    ]);
+  });
+
   it("lets the host start the countdown before everyone has guessed", async () => {
     await join("Ana");
     await act(sql, code, { type: "start" }, HOST);
