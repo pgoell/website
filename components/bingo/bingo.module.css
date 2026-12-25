@@ -39,6 +39,11 @@
   --c: var(--purple);
 }
 
+/* A text field shows focus by its green underline, not the frame's outline. */
+.game input:focus-visible {
+  outline: none;
+}
+
 /* ---------- small type ---------- */
 .label {
   font: 500 11px / 1 var(--mono);
