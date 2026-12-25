@@ -241,8 +241,8 @@ export interface Suggestion extends Song {
   n: number;
   /** The Spotify track id. */
   id: string;
-  /** The list it was suggested for, if that list is still there. */
-  genre: string | null;
+  /** The lists it was suggested for, those that are still there. */
+  genres: string[];
   /** Who suggested it, in their own words. */
   by: string;
 }
@@ -276,8 +276,10 @@ export interface Library {
  * - `editSong`: correct its title, artist or year, on every list at once.
  * - `listSong`: put a song on one more list (`on`), or take it off one. A
  *   song taken off its last list is gone.
- * - `acceptSuggestion`: put suggestion `n` on the list `genre`, with the
+ * - `acceptSuggestion`: put suggestion `n` on the lists `genres`, with the
  *   title, artist and year as the admin corrected them.
+ * - `acceptSuggestions`: accept these as they are. One that the lists have by
+ *   now as another track, or that has no list left, stays waiting.
  * - `rejectSuggestion`: say no. The song is kept as rejected, and nobody
  *   can suggest it again.
  * - `restoreSuggestion`: let a rejected one wait again.
@@ -289,7 +291,8 @@ export type LibraryAction =
   | ({ type: "addSong"; id: string; genre: string } & Song)
   | ({ type: "editSong"; id: string } & Song)
   | { type: "listSong"; id: string; genre: string; on: boolean }
-  | ({ type: "acceptSuggestion"; n: number; genre: string } & Song)
+  | ({ type: "acceptSuggestion"; n: number; genres: string[] } & Song)
+  | { type: "acceptSuggestions"; ns: number[] }
   | { type: "rejectSuggestion"; n: number }
   | { type: "restoreSuggestion"; n: number }
   | { type: "addGenre"; name: string }

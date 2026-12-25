@@ -56,12 +56,12 @@ describe("parseLibraryAction", () => {
         type: "acceptSuggestion",
         n: 3,
         ...song,
-        genre: "pop",
+        genres: ["pop", "rock"],
       }),
     ).toEqual({
       type: "acceptSuggestion",
       n: 3,
-      genre: "pop",
+      genres: ["pop", "rock"],
       title: "T",
       artist: "A",
       year: 1999,
@@ -71,6 +71,12 @@ describe("parseLibraryAction", () => {
       n: 3,
     });
     expect(parseLibraryAction({ type: "rejectSuggestion" })).toBeNull();
+    expect(
+      parseLibraryAction({ type: "acceptSuggestions", ns: [1, 2] }),
+    ).toEqual({ type: "acceptSuggestions", ns: [1, 2] });
+    expect(
+      parseLibraryAction({ type: "acceptSuggestions", ns: ["1"] }),
+    ).toBeNull();
   });
 
   it("refuses anything else", () => {
@@ -214,12 +220,16 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     expect((await readLibrary(sql, false)).suggestions).toEqual([]);
     expect((await readLibrary(sql, false)).admin).toBe(false);
     const [first, second] = (await readLibrary(sql, true)).suggestions;
-    expect(first).toMatchObject({ ...ask, by: "Anna" });
+    expect(first).toMatchObject({
+      id: "newtrack2",
+      genres: ["pop"],
+      by: "Anna",
+    });
 
     await changeLibrary(sql, {
       type: "acceptSuggestion",
       n: first?.n as number,
-      genre: "deutsch",
+      genres: ["deutsch"],
       title: "Herzbeben",
       artist: "Helene Fischer",
       year: 2013,
@@ -269,18 +279,42 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     };
     await suggest(sql, ask);
     const n = (await readLibrary(sql, true)).suggestions[0]?.n as number;
+    const { genre, ...rest } = ask;
+    const waiting = { ...rest, n, genres: [genre] };
     await changeLibrary(sql, { type: "rejectSuggestion", n });
     const after = await readLibrary(sql, true);
     expect(after.suggestions).toEqual([]);
-    expect(after.rejected).toEqual([{ ...ask, n }]);
+    expect(after.rejected).toEqual([waiting]);
     expect((await readLibrary(sql, false)).rejected).toEqual([]);
     expect(await suggest(sql, { ...ask, genre: "rock" })).toBe(false);
     expect(await suggest(sql, { ...ask, id: "no2" })).toBe(false);
 
     await changeLibrary(sql, { type: "restoreSuggestion", n });
-    expect((await readLibrary(sql, true)).suggestions).toEqual([{ ...ask, n }]);
+    expect((await readLibrary(sql, true)).suggestions).toEqual([waiting]);
     await changeLibrary(sql, { type: "rejectSuggestion", n });
     await changeLibrary(sql, { type: "addSong", ...ask });
     expect((await readLibrary(sql, true)).rejected).toEqual([]);
+  });
+
+  it("accepts many at once, each on its lists, but no song twice", async () => {
+    await sql`
+      INSERT INTO bingo.suggestion
+        (song_id, title, artist, year, genre_id, genres, by, ours)
+      VALUES
+        ('m1', 'One', 'A', 1990, 'pop', '{pop,rock,gone}', 'Us', true),
+        ('m2', 'Two', 'B', 1991, 'rock', '{rock}', 'Us', true),
+        ('m3', 'Two', 'B', 1991, 'pop', '{pop}', 'Us', true),
+        ('m4', 'Take On Me', 'a-ha', 1985, 'rock', '{rock}', 'Us', true),
+        ('m5', 'Five', 'C', 1992, 'pop', '{gone}', 'Us', true)`;
+    const ns = (await readLibrary(sql, true)).suggestions.map((s) => s.n);
+    expect(await changeLibrary(sql, { type: "acceptSuggestions", ns })).toBe(
+      true,
+    );
+    const after = await readLibrary(sql, true);
+    const lists = (id: string) =>
+      after.songs.find((s) => s.id === id)?.genres.sort();
+    expect(lists("m1")).toEqual(["pop", "rock"]);
+    expect(lists("m2")).toEqual(["rock"]);
+    expect(after.suggestions.map((s) => s.id)).toEqual(["m3", "m4", "m5"]);
   });
 });

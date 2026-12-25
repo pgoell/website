@@ -175,7 +175,7 @@ function SongRow({
   );
 }
 
-/** A suggested song: the admin corrects it, picks its list, and decides. */
+/** A suggested song: the admin corrects it, picks its lists, and decides. */
 function SuggestionRow({
   asked,
   genres,
@@ -193,7 +193,8 @@ function SuggestionRow({
     artist: asked.artist,
     year: String(asked.year),
   });
-  const [genre, setGenre] = useState(asked.genre ?? genres[0]?.id ?? "");
+  const [picked, setPicked] = useState(asked.genres);
+  const [open, setOpen] = useState(false);
   const year = Number(song.year);
   return (
     <li className={s.song}>
@@ -223,13 +224,16 @@ function SuggestionRow({
           type="button"
           className={s.linkButton}
           disabled={
-            !song.title.trim() || !song.artist.trim() || !Number.isInteger(year)
+            !song.title.trim() ||
+            !song.artist.trim() ||
+            !Number.isInteger(year) ||
+            picked.length === 0
           }
           onClick={() =>
             onChange({
               type: "acceptSuggestion",
               n: asked.n,
-              genre,
+              genres: picked,
               title: song.title,
               artist: song.artist,
               year,
@@ -248,20 +252,158 @@ function SuggestionRow({
       </span>
       <span className={s.chips}>
         <span className={s.note}>{t("suggestedBy", { name: asked.by })}</span>
-        {genres.map((g) => (
+        {genres
+          .filter((g) => open || picked.includes(g.id))
+          .map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className={s.chip}
+              data-on={picked.includes(g.id) || undefined}
+              aria-pressed={picked.includes(g.id)}
+              onClick={() =>
+                setPicked(
+                  picked.includes(g.id)
+                    ? picked.filter((id) => id !== g.id)
+                    : [...picked, g.id],
+                )
+              }
+            >
+              {g.name}
+            </button>
+          ))}
+        {!open && (
           <button
-            key={g.id}
             type="button"
-            className={s.chip}
-            data-on={g.id === genre || undefined}
-            aria-pressed={g.id === genre}
-            onClick={() => setGenre(g.id)}
+            className={s.linkButton}
+            onClick={() => setOpen(true)}
           >
-            {g.name}
+            {t("changeLists")}
           </button>
-        ))}
+        )}
       </span>
     </li>
+  );
+}
+
+/** How many suggestions show at first, and more with each press. */
+const PAGE = 30;
+
+/** What waits for an admin, by list, one by one or all at once. */
+function Suggestions({
+  suggestions,
+  genres,
+  busy,
+  onChange,
+  listening,
+}: {
+  suggestions: Suggestion[];
+  genres: Genre[];
+  busy: boolean;
+  onChange: (action: LibraryAction) => void;
+  listening: Listening;
+}) {
+  const t = useTranslations("games.bingo.library");
+  const [list, setList] = useState<string | null>(null);
+  const [shown, setShown] = useState(PAGE);
+  const [asking, setAsking] = useState(false);
+  const on = (id: string) => suggestions.filter((s) => s.genres.includes(id));
+  const picked = list && on(list).length > 0 ? list : null;
+  const waiting = picked ? on(picked) : suggestions;
+  const pick = (id: string | null) => {
+    setList(id);
+    setShown(PAGE);
+    setAsking(false);
+  };
+  return (
+    <section className={s.section}>
+      <div className={s.head}>
+        <h2>{t("suggestions")}</h2>
+        <span className={s.label}>{suggestions.length}</span>
+      </div>
+      {suggestions.length > PAGE && (
+        <div className={s.chips}>
+          <button
+            type="button"
+            className={s.chip}
+            data-on={picked === null || undefined}
+            onClick={() => pick(null)}
+          >
+            {t("everyList")} · {suggestions.length}
+          </button>
+          {genres
+            .filter((g) => on(g.id).length > 0)
+            .map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className={s.chip}
+                data-on={picked === g.id || undefined}
+                onClick={() => pick(g.id)}
+              >
+                {g.name} · {on(g.id).length}
+              </button>
+            ))}
+        </div>
+      )}
+      <ul>
+        {waiting.slice(0, shown).map((asked) => (
+          <SuggestionRow
+            key={asked.n}
+            asked={asked}
+            genres={genres}
+            onChange={onChange}
+            listening={listening}
+          />
+        ))}
+      </ul>
+      {asking ? (
+        <div className={s.actions}>
+          <button
+            type="button"
+            className={s.btn}
+            disabled={busy}
+            onClick={() => {
+              setAsking(false);
+              onChange({
+                type: "acceptSuggestions",
+                ns: waiting.map((asked) => asked.n),
+              });
+            }}
+          >
+            {t("acceptAll", { count: waiting.length })}
+          </button>
+          <button
+            type="button"
+            className={s.btnQuiet}
+            onClick={() => setAsking(false)}
+          >
+            {t("cancel")}
+          </button>
+        </div>
+      ) : (
+        <p className={s.rowActions}>
+          {waiting.length > shown && (
+            <button
+              type="button"
+              className={s.linkButton}
+              onClick={() => setShown(shown + PAGE)}
+            >
+              {t("showMore", { count: waiting.length - shown })}
+            </button>
+          )}
+          {waiting.length > 1 && (
+            <button
+              type="button"
+              className={s.linkButton}
+              onClick={() => setAsking(true)}
+            >
+              {t("acceptAll", { count: waiting.length })}
+            </button>
+          )}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -380,23 +522,13 @@ export function SongLibrary() {
       )}
 
       {library.suggestions.length > 0 && (
-        <section className={s.section}>
-          <div className={s.head}>
-            <h2>{t("suggestions")}</h2>
-            <span className={s.label}>{library.suggestions.length}</span>
-          </div>
-          <ul>
-            {library.suggestions.map((asked) => (
-              <SuggestionRow
-                key={asked.n}
-                asked={asked}
-                genres={library.genres}
-                onChange={change}
-                listening={listening}
-              />
-            ))}
-          </ul>
-        </section>
+        <Suggestions
+          suggestions={library.suggestions}
+          genres={library.genres}
+          busy={busy}
+          onChange={change}
+          listening={listening}
+        />
       )}
       {library.rejected.length > 0 && (
         <details className={s.rules}>

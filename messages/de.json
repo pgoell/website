@@ -527,7 +527,12 @@
         },
         "linkPlaceholder": "Spotify-Link des Songs",
         "rejected": "Abgelehnte Songs · {count}",
-        "restore": "Zurückholen"
+        "restore": "Zurückholen",
+        "everyList": "Alle",
+        "showMore": "Mehr zeigen (noch {count})",
+        "acceptAll": "Alle {count} annehmen",
+        "cancel": "Abbrechen",
+        "changeLists": "Listen ändern"
       },
       "player": {
         "label": "Player",

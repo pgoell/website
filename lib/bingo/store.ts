@@ -185,8 +185,11 @@ export async function viewRoom(
       appeal
     FROM bingo.player
     WHERE room_code = ${code} ORDER BY joined_at, id`;
+  // A list without a song has nothing to play.
   const genreList = await sql<Genre[]>`
-    SELECT id, name FROM bingo.genre ORDER BY created_at, id`;
+    SELECT id, name FROM bingo.genre
+    WHERE EXISTS (SELECT 1 FROM bingo.song_genre WHERE genre_id = id)
+    ORDER BY created_at, id`;
   const spin = spinOf(room);
   const mine = players.find((p) => p.id === playerId);
   return {

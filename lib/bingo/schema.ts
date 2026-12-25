@@ -119,6 +119,14 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
   `,
   // A rejected suggestion stays, so nobody suggests the song again.
   "ALTER TABLE bingo.suggestion ADD COLUMN rejected_at timestamptz;",
+  `
+  ALTER TABLE bingo.suggestion
+    -- Every list it is meant for; genre_id is the first of them.
+    ADD COLUMN genres text[] NOT NULL DEFAULT '{}',
+    -- Put in by us, not by a visitor: does not count against their limit.
+    ADD COLUMN ours boolean NOT NULL DEFAULT false;
+  UPDATE bingo.suggestion SET genres = ARRAY[genre_id] WHERE genre_id IS NOT NULL;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

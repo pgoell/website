@@ -28,7 +28,9 @@ export async function readLibrary(sql: Sql, admin: boolean): Promise<Library> {
     GROUP BY id ORDER BY year, artist, title`;
   const suggestions = admin
     ? await sql<(Suggestion & { rejected: boolean })[]>`
-        SELECT n, song_id AS id, title, artist, year, genre_id AS genre, by,
+        SELECT n, song_id AS id, title, artist, year, by,
+          ARRAY(SELECT id FROM bingo.genre WHERE id = ANY(genres)
+            ORDER BY created_at, id) AS genres,
           rejected_at IS NOT NULL AS rejected
         FROM bingo.suggestion ORDER BY rejected_at DESC, n`
     : [];
@@ -105,11 +107,14 @@ async function isTwin(
 export async function suggest(sql: Sql, ask: SuggestRequest): Promise<boolean> {
   if (isOtherVersion(ask.title) || (await isTwin(sql, ask, true))) return false;
   const [row] = await sql`
-    INSERT INTO bingo.suggestion (song_id, title, artist, year, genre_id, by)
-    SELECT ${ask.id}, ${ask.title}, ${ask.artist}, ${ask.year}, id, ${ask.by}
+    INSERT INTO bingo.suggestion
+      (song_id, title, artist, year, genre_id, genres, by)
+    SELECT ${ask.id}, ${ask.title}, ${ask.artist}, ${ask.year}, id, ARRAY[id],
+      ${ask.by}
     FROM bingo.genre
     WHERE id = ${ask.genre}
-      AND (SELECT count(*) FROM bingo.suggestion WHERE rejected_at IS NULL)
+      AND (SELECT count(*) FROM bingo.suggestion
+        WHERE rejected_at IS NULL AND NOT ours)
         < ${SUGGESTIONS_MAX}
       AND NOT EXISTS (
         SELECT 1 FROM bingo.suggestion
@@ -134,10 +139,17 @@ export function parseLibraryAction(body: unknown): LibraryAction | null {
     return n === null ? null : { type: b.type, n };
   if (b.type === "acceptSuggestion") {
     const song = songOf(b);
-    return n === null || !genre || !song
+    const genres = Array.isArray(b.genres)
+      ? b.genres.map((g) => text(g, 40)).filter((g) => g !== null)
+      : [];
+    return n === null || genres.length === 0 || !song
       ? null
-      : { type: "acceptSuggestion", n, genre, ...song };
+      : { type: "acceptSuggestion", n, genres, ...song };
   }
+  if (b.type === "acceptSuggestions")
+    return Array.isArray(b.ns) && b.ns.every(Number.isInteger)
+      ? { type: "acceptSuggestions", ns: b.ns }
+      : null;
   if (b.type === "addSong" || b.type === "editSong") {
     const song = songOf(b);
     const track = trackId(b.id);
@@ -200,9 +212,38 @@ export async function changeLibrary(
             ${action.year})
           ON CONFLICT (id) DO UPDATE SET title = excluded.title,
             artist = excluded.artist, year = excluded.year`;
+        for (const genre of action.genres)
+          await tx`
+            INSERT INTO bingo.song_genre (song_id, genre_id)
+            VALUES (${asked.id}, ${genre}) ON CONFLICT DO NOTHING`;
+      } else if (action.type === "acceptSuggestions") {
+        const asked = await tx<(Song & { n: number; id: string })[]>`
+          SELECT n, song_id AS id, title, artist, year FROM bingo.suggestion
+          WHERE n = ANY(${action.ns}) AND rejected_at IS NULL
+            AND EXISTS (SELECT 1 FROM bingo.genre WHERE id = ANY(genres))
+          ORDER BY n FOR UPDATE`;
+        const songs = await tx<(Song & { id: string })[]>`
+          SELECT id, title, artist, year FROM bingo.song`;
+        // The track each song of the lists is known by.
+        const known = new Map(songs.map((song) => [songKey(song), song.id]));
+        const fresh = asked.filter((song) => {
+          const key = songKey(song);
+          if (!known.has(key)) known.set(key, song.id);
+          return known.get(key) === song.id;
+        });
         await tx`
+          WITH picked AS (
+            DELETE FROM bingo.suggestion WHERE n = ANY(${fresh.map((s) => s.n)})
+            RETURNING song_id, title, artist, year, genres
+          ), added AS (
+            INSERT INTO bingo.song (id, title, artist, year)
+            SELECT DISTINCT ON (song_id) song_id, title, artist, year FROM picked
+            ON CONFLICT (id) DO NOTHING
+          )
           INSERT INTO bingo.song_genre (song_id, genre_id)
-          VALUES (${asked.id}, ${action.genre}) ON CONFLICT DO NOTHING`;
+          SELECT DISTINCT song_id, genre.id FROM picked
+          JOIN bingo.genre ON genre.id = ANY(picked.genres)
+          ON CONFLICT DO NOTHING`;
       } else if (action.type === "addSong") {
         // An admin adds it after all: it no longer counts as rejected.
         await tx`
