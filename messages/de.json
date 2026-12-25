@@ -465,7 +465,13 @@
         "newPlayers": "Lobby leeren",
         "kick": "Entfernen",
         "close": "Raum schließen",
-        "hurry": "Den anderen 10 Sekunden geben"
+        "hurry": "Den anderen 10 Sekunden geben",
+        "decades": "Jahrzehnte",
+        "everyDecade": "Alle",
+        "decadesPerList": "Andere Jahrzehnte für einzelne Listen",
+        "asAbove": "Wie oben",
+        "songs": "{count, plural, one {1 Song passt} other {# Songs passen}}",
+        "noSongs": "Kein Song passt. Wähl mehr Jahrzehnte oder Listen."
       },
       "library": {
         "title": "Songlisten",

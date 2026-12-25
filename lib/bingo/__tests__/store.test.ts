@@ -29,6 +29,14 @@ const GENRES = [
   { id: "indie", name: "Indie" },
   { id: "oldies", name: "Oldies" },
 ];
+const decadesOf = (genre: string) =>
+  [
+    ...new Set(
+      list
+        .filter((s) => s.genre === genre)
+        .map((s) => Math.floor(s.year / 10) * 10),
+    ),
+  ].sort();
 const songOf = (id: string) => {
   const found = list.find((song) => song.id === id);
   return found
@@ -95,8 +103,13 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       spin: null,
       song: null,
       revealIn: null,
-      genreList: GENRES,
+      genreList: GENRES.map((g) => ({
+        ...g,
+        decades: decadesOf(g.id),
+      })),
       genres: GENRES.map((g) => g.id),
+      decades: { all: [], lists: {} },
+      songs: list.length,
       me: null,
     });
     expect((await view(null)).players.every((p) => !p.me)).toBe(true);
@@ -473,6 +486,50 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
 
     await act(sql, code, { type: "spin" }, HOST);
     expect((await view(null)).song).toBeNull();
+  });
+
+  it("plays from the chosen decades, for all lists or for one", async () => {
+    await act(sql, code, { type: "start" }, HOST);
+    const decades = (all: number[], lists = {}) =>
+      act(sql, code, { type: "decades", decades: { all, lists } }, HOST);
+    const count = (fits: (s: (typeof list)[number]) => boolean) =>
+      list.filter(fits).length;
+    const from = (s: { year: number }, decade: number) =>
+      Math.floor(s.year / 10) * 10 === decade;
+    expect(
+      await act(
+        sql,
+        code,
+        { type: "decades", decades: { all: [], lists: {} } },
+        "ana@x.de",
+      ),
+    ).toBe("forbidden");
+
+    await act(sql, code, { type: "genres", genres: ["pop", "rock"] }, HOST);
+    await decades([1980]);
+    expect((await view(null)).songs).toBe(
+      count((s) => ["pop", "rock"].includes(s.genre) && from(s, 1980)),
+    );
+
+    await decades([1980], { rock: [1990] });
+    expect((await view(null)).songs).toBe(
+      count(
+        (s) =>
+          (s.genre === "pop" && from(s, 1980)) ||
+          (s.genre === "rock" && from(s, 1990)),
+      ),
+    );
+    for (let i = 0; i < 10; i++) {
+      await act(sql, code, { type: "spin", device: "d" }, HOST);
+      const id = await songToPlay(sql, code);
+      const drawn = list.find((s) => s.id === id);
+      expect(drawn && from(drawn, drawn.genre === "pop" ? 1980 : 1990)).toBe(
+        true,
+      );
+    }
+
+    await decades([1900]);
+    expect((await view(null)).songs).toBe(0);
   });
 
   it("draws a song that is on two lists from either", async () => {

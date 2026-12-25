@@ -465,7 +465,13 @@
         "newPlayers": "Empty the lobby",
         "kick": "Remove",
         "close": "Close the room",
-        "hurry": "Give the others 10 seconds"
+        "hurry": "Give the others 10 seconds",
+        "decades": "Decades",
+        "everyDecade": "All",
+        "decadesPerList": "Other decades for single lists",
+        "asAbove": "As above",
+        "songs": "{count, plural, one {1 song fits} other {# songs fit}}",
+        "noSongs": "No song fits. Choose more decades or lists."
       },
       "library": {
         "title": "Song lists",
