@@ -10,7 +10,7 @@ import {
   savePlayerName,
   sendAction,
 } from "@/lib/bingo/client";
-import type { Action, Genre, RoomView, Vote } from "@/lib/bingo/types";
+import type { Action, RoomView, Vote } from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
 
@@ -28,7 +28,7 @@ export interface UseRoomResult {
   /** With the id of the host's Spotify player, the spin also plays a song. */
   spin: (device?: string | null) => Promise<void>;
   reveal: () => Promise<void>;
-  setGenres: (genres: Genre[]) => Promise<void>;
+  setGenres: (genres: string[]) => Promise<void>;
   answer: (text: string) => Promise<void>;
   /** The host overrules the checker for the player in this seat. */
   judge: (seat: number, right: boolean) => Promise<void>;
@@ -201,7 +201,7 @@ export function useRoom(code: string): UseRoomResult {
   );
   const reveal = useCallback(() => act({ type: "reveal" }), [act]);
   const setGenres = useCallback(
-    (genres: Genre[]) => act({ type: "genres", genres }),
+    (genres: string[]) => act({ type: "genres", genres }),
     [act],
   );
   const mark = useCallback(

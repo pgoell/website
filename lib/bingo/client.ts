@@ -4,8 +4,11 @@ import {
   CODE_LENGTH,
   type CreateResponse,
   type JoinResponse,
+  type Library,
+  type LibraryAction,
   NAME_MAX,
   type RoomView,
+  type SearchResponse,
   type TokenResponse,
 } from "./types";
 
@@ -112,6 +115,29 @@ export async function spotifyToken(code: string): Promise<string> {
     { cache: "no-store" },
   );
   return (await readJson<TokenResponse>(res)).token;
+}
+
+export async function getLibrary(): Promise<Library> {
+  return readJson<Library>(
+    await fetch("/api/bingo/songs", { cache: "no-store" }),
+  );
+}
+
+export async function changeLibrary(action: LibraryAction): Promise<Library> {
+  const res = await fetch("/api/bingo/songs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(action),
+  });
+  return readJson<Library>(res);
+}
+
+export async function searchSongs(q: string): Promise<SearchResponse> {
+  const res = await fetch(
+    `/api/bingo/songs/search?q=${encodeURIComponent(q)}`,
+    { cache: "no-store" },
+  );
+  return readJson<SearchResponse>(res);
 }
 
 function isNonEmptyString(value: unknown): value is string {

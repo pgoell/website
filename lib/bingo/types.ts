@@ -35,18 +35,11 @@ export const ANSWER_MAX = 60;
 /** How long everyone waits between the last guess and the reveal. */
 export const COUNTDOWN_MS = 5000;
 
-/** The genres of the song list (`songs.json`). */
-export const GENRES = [
-  "pop",
-  "rock",
-  "hiphop",
-  "dance",
-  "soul",
-  "deutsch",
-  "indie",
-  "oldies",
-] as const;
-export type Genre = (typeof GENRES)[number];
+/** A list of songs to play from, kept in the database (`bingo.genre`). */
+export interface Genre {
+  id: string;
+  name: string;
+}
 
 /** A song of the list, as shown once the host reveals it. */
 export interface Song {
@@ -139,8 +132,9 @@ export interface RoomView {
    * runs: it starts when every player has guessed or the host says so.
    */
   revealIn: number | null;
-  /** The genres the host plays from. */
-  genres: Genre[];
+  /** Every song list there is, and the ids of those the host plays from. */
+  genreList: Genre[];
+  genres: string[];
   me: MyCard | null;
 }
 
@@ -196,7 +190,7 @@ export interface JoinResponse {
  */
 export type Action =
   | { type: "start" }
-  | { type: "genres"; genres: Genre[] }
+  | { type: "genres"; genres: string[] }
   | { type: "spin"; device?: string }
   | { type: "reveal" }
   | { type: "answer"; player: string; text: string }
@@ -217,3 +211,47 @@ export interface ApiError {
 export interface TokenResponse {
   token: string;
 }
+
+export const GENRE_NAME_MAX = 30;
+
+/** A song of a list, as the editor shows it. `id` is its Spotify track id. */
+export interface LibrarySong extends Song {
+  id: string;
+  genre: string;
+}
+
+/**
+ * `GET /api/bingo/songs`: every list and every song, for the editor at
+ * `/games/bingo/songs`. Signed-in people only (401 otherwise), as is every
+ * route under `/api/bingo/songs`.
+ */
+export interface Library {
+  genres: Genre[];
+  songs: LibrarySong[];
+}
+
+/**
+ * `POST /api/bingo/songs`: change the lists. Answers the new `Library`.
+ * 409 when the rules forbid it (a list of that name, a song already listed).
+ *
+ * - `addSong`: put a Spotify track on a list. `year` is the year the song
+ *   first came out, which Spotify often gets wrong.
+ * - `editSong`: correct its title, artist or year, or move it to another list.
+ * - `removeSong`.
+ * - `addGenre`: a new, empty list.
+ * - `renameGenre`.
+ * - `removeGenre`: the list and all its songs.
+ */
+export type LibraryAction =
+  | ({ type: "addSong" } & LibrarySong)
+  | ({ type: "editSong" } & LibrarySong)
+  | { type: "removeSong"; id: string }
+  | { type: "addGenre"; name: string }
+  | { type: "renameGenre"; id: string; name: string }
+  | { type: "removeGenre"; id: string };
+
+/**
+ * `GET /api/bingo/songs/search?q=`: tracks on Spotify for the words typed,
+ * each with the year of the album it sits on, as a first guess.
+ */
+export type SearchResponse = Omit<LibrarySong, "genre">[];

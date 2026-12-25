@@ -102,7 +102,7 @@ describe("parseAction", () => {
   it("refuses anything else", () => {
     for (const body of [
       { type: "genres", genres: [] },
-      { type: "genres", genres: ["polka"] },
+      { type: "genres", genres: [1] },
       null,
       "start",
       { type: "end" },

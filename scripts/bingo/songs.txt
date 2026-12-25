@@ -1,7 +1,9 @@
 # The song list for song bingo: genre|year|artist|title, one song a line.
 # The year is the year the song first came out, not the year of a remaster.
-# After a change: bun scripts/bingo/songs.ts (needs the SPOTIFY_ keys), which
-# finds each song on Spotify and writes lib/bingo/songs.json.
+# bun scripts/bingo/songs.ts (needs the SPOTIFY_ keys) finds each song on
+# Spotify and writes lib/bingo/songs.json, which seeded the database once.
+# The lists now live in the database and are edited at /games/bingo/songs;
+# a change here reaches no running site.
 pop|1984|Madonna|Like a Virgin
 pop|1987|Whitney Houston|I Wanna Dance with Somebody (Who Loves Me)
 pop|1984|Wham!|Wake Me Up Before You Go-Go

@@ -10,8 +10,6 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   COLORS,
-  GENRES,
-  type Genre,
   type Marks,
   NAME_MAX,
   SIZE,
@@ -90,9 +88,9 @@ export function parseAction(body: unknown): Action | null {
     b.type === "genres" &&
     Array.isArray(b.genres) &&
     b.genres.length > 0 &&
-    b.genres.every((g) => GENRES.includes(g))
+    b.genres.every((g) => typeof g === "string" && g)
   )
-    return { type: "genres", genres: [...new Set(b.genres as Genre[])] };
+    return { type: "genres", genres: [...new Set(b.genres as string[])] };
   if (
     b.type === "answer" &&
     typeof b.player === "string" &&
