@@ -98,6 +98,11 @@ export interface PlayerView {
   marked: number;
   /** A full row, column or diagonal. */
   bingo: boolean;
+  /** Rounds won in this room, and whether the current one is among them. */
+  wins: number;
+  won: boolean;
+  /** Songs they got right in this room; without music, squares marked. */
+  points: number;
   /** True for the player who asked. */
   me: boolean;
   /** They have typed a guess for the song of this spin. */
@@ -126,10 +131,27 @@ export interface MyCard {
   answer: string | null;
 }
 
+/** What only the big screen shows, which everyone looks at anyway. */
+export interface TvView {
+  /** Counts the rounds dealt; 0 before the first. */
+  round: number;
+  /** Every player's card, in the order of `players`. Null in the lobby. */
+  cards: ({ card: Card; marks: Marks } | null)[];
+  /** The spins of this round that are over, latest first. */
+  heard: {
+    color: Color;
+    /** Null for a spin without music. */
+    song: Song | null;
+    /** The seats of those who got it. */
+    right: number[];
+  }[];
+}
+
 /**
  * `GET /api/bingo/rooms/{code}?player={playerId}`: the room as one player
  * sees it. Polled every 1.5 seconds. 404 `{ error }` when there is no such
  * room. `player` is optional: without it (or with an unknown id) `me` is null.
+ * With `tv=1`, for the big screen, `tv` is filled in; otherwise it is null.
  */
 export interface RoomView {
   code: string;
@@ -155,6 +177,7 @@ export interface RoomView {
   /** How many songs fit the chosen lists and decades. */
   songs: number;
   me: MyCard | null;
+  tv: TvView | null;
 }
 
 /**

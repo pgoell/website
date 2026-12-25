@@ -51,7 +51,8 @@ function toError(err: unknown): RoomError {
   return status === 409 ? "refused" : status === 502 ? "player" : "failed";
 }
 
-export function useRoom(code: string): UseRoomResult {
+/** A room, kept up to date. `tv` asks for it as the big screen shows it. */
+export function useRoom(code: string, tv = false): UseRoomResult {
   const upperCode = code.toUpperCase();
   const [room, setRoom] = useState<RoomView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,7 +73,7 @@ export function useRoom(code: string): UseRoomResult {
       if (actingRef.current > 0) return;
       const seq = ++seqRef.current;
       try {
-        const next = await getRoom(upperCode, playerIdRef.current, signal);
+        const next = await getRoom(upperCode, playerIdRef.current, signal, tv);
         if (seq < seqRef.current) return;
         setRoom(next);
         setNotFound(false);
@@ -95,7 +96,7 @@ export function useRoom(code: string): UseRoomResult {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [upperCode],
+    [upperCode, tv],
   );
 
   useEffect(() => {

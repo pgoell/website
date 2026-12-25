@@ -85,8 +85,13 @@ export async function getRoom(
   code: string,
   playerId?: string | null,
   signal?: AbortSignal,
+  tv = false,
 ): Promise<RoomView> {
-  const params = playerId ? `?player=${encodeURIComponent(playerId)}` : "";
+  const params = tv
+    ? "?tv=1"
+    : playerId
+      ? `?player=${encodeURIComponent(playerId)}`
+      : "";
   const res = await fetch(
     `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}${params}`,
     { cache: "no-store", signal },
