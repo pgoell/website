@@ -99,9 +99,24 @@ describe("parseAction", () => {
     });
   });
 
+  it("reads decades and drops lists that choose none", () => {
+    expect(
+      parseAction({
+        type: "decades",
+        decades: { all: [1980], lists: { pop: [1990, 2000], rock: [] } },
+      }),
+    ).toEqual({
+      type: "decades",
+      decades: { all: [1980], lists: { pop: [1990, 2000] } },
+    });
+  });
+
   it("refuses anything else", () => {
     for (const body of [
       { type: "genres", genres: [] },
+      { type: "decades", decades: { all: [1985], lists: {} } },
+      { type: "decades", decades: { all: [], lists: { pop: ["80s"] } } },
+      { type: "decades", decades: { all: [] } },
       { type: "genres", genres: [1] },
       null,
       "start",

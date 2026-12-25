@@ -10,6 +10,7 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   COLORS,
+  type Decades,
   type Marks,
   NAME_MAX,
   SIZE,
@@ -75,6 +76,22 @@ export function mayMark(
   );
 }
 
+const isDecades = (raw: unknown): raw is number[] =>
+  Array.isArray(raw) &&
+  raw.length <= 30 &&
+  raw.every((d) => Number.isInteger(d) && d % 10 === 0);
+
+/** The decades of a body, without lists that choose nothing. */
+function decadesOf(raw: unknown): Decades | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { all, lists } = raw as Record<string, unknown>;
+  if (!isDecades(all) || typeof lists !== "object" || lists === null)
+    return null;
+  const own = Object.entries(lists);
+  if (own.length > 100 || !own.every(([, d]) => isDecades(d))) return null;
+  return { all, lists: Object.fromEntries(own.filter(([, d]) => d.length)) };
+}
+
 /** An action from a request body, or null when it is not one. */
 export function parseAction(body: unknown): Action | null {
   if (typeof body !== "object" || body === null) return null;
@@ -96,6 +113,10 @@ export function parseAction(body: unknown): Action | null {
     b.genres.every((g) => typeof g === "string" && g)
   )
     return { type: "genres", genres: [...new Set(b.genres as string[])] };
+  if (b.type === "decades") {
+    const decades = decadesOf(b.decades);
+    return decades && { type: "decades", decades };
+  }
   if (
     b.type === "answer" &&
     typeof b.player === "string" &&

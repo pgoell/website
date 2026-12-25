@@ -51,6 +51,20 @@ export interface Song {
   year: number;
 }
 
+/**
+ * The decades a room plays from, as their first years. No entry means every
+ * decade. A list with an entry of its own goes by that instead of `all`.
+ */
+export interface Decades {
+  all: number[];
+  lists: Record<string, number[]>;
+}
+
+/** A list as a room offers it, with the decades it has songs from. */
+export interface RoomGenre extends Genre {
+  decades: number[];
+}
+
 export type Phase = "lobby" | "playing";
 
 /** The spin everyone sees. `n` counts up, so a new spin is a new `n`. */
@@ -135,8 +149,11 @@ export interface RoomView {
    */
   revealIn: number | null;
   /** Every song list there is, and the ids of those the host plays from. */
-  genreList: Genre[];
+  genreList: RoomGenre[];
   genres: string[];
+  decades: Decades;
+  /** How many songs fit the chosen lists and decades. */
+  songs: number;
   me: MyCard | null;
 }
 
@@ -173,9 +190,11 @@ export interface JoinResponse {
  * - `close` (host): end the room for good. Answers 404, as every later call
  *   does.
  * - `genres` (host): the genres to play from, at least one.
+ * - `decades` (host): the decades to play from, for all lists and per list.
  * - `spin` (host, while playing): pick a colour at random. With `device`, the
  *   id of the Spotify player in the host's browser, also pick a song of the
- *   chosen genres that has not played in this room and start it there. 502
+ *   chosen genres and decades that has not played in this room and start it
+ *   there. 502
  *   when Spotify does not start it; the spin stands, without a song.
  * - `answer` (a player, while the song is hidden): their guess, which they
  *   may change until the reveal. The last player's guess starts the
@@ -203,6 +222,7 @@ export type Action =
   | { type: "kick"; seat: number }
   | { type: "close" }
   | { type: "genres"; genres: string[] }
+  | { type: "decades"; decades: Decades }
   | { type: "spin"; device?: string }
   | { type: "reveal" }
   | { type: "answer"; player: string; text: string }

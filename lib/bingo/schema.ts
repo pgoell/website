@@ -127,6 +127,9 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
     ADD COLUMN ours boolean NOT NULL DEFAULT false;
   UPDATE bingo.suggestion SET genres = ARRAY[genre_id] WHERE genre_id IS NOT NULL;
   `,
+  // `Decades` in types.ts.
+  `ALTER TABLE bingo.room
+    ADD COLUMN decades jsonb NOT NULL DEFAULT '{"all": [], "lists": {}}'`,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

@@ -14,11 +14,12 @@ import {
   COLORS,
   COUNTDOWN_MS,
   type Color,
-  type Genre,
+  type Decades,
   HURRY_MS,
   type Marks,
   type Phase,
   PLAYERS_MAX,
+  type RoomGenre,
   type RoomView,
   type Song,
   type Spin,
@@ -35,6 +36,7 @@ type RoomRow = {
   spin_n: number;
   spin_color: Color | null;
   genres: string[];
+  decades: Decades;
   song_id: string | null;
   /** The song of the spin, from the lists. */
   title: string | null;
@@ -60,9 +62,21 @@ type PlayerRow = {
 
 const ROOM_HOURS = 24;
 
+/**
+ * Whether `song` is on a list `room` plays from, in a decade that list plays:
+ * the list's own decades, or else those for all.
+ */
+const FITS = `EXISTS (
+  SELECT 1 FROM bingo.song_genre AS x,
+    coalesce(room.decades->'lists'->x.genre_id, room.decades->'all') AS decades
+  WHERE x.song_id = song.id
+    AND (room.genres = '[]' OR room.genres ? x.genre_id)
+    AND (decades = '[]' OR decades @> to_jsonb(song.year / 10 * 10)))`;
+
 /** A room with the song of its spin beside it. */
 const ROOM = `
-  SELECT code, host_email, phase, spin_n, spin_color, genres, song_id, played,
+  SELECT code, host_email, phase, spin_n, spin_color, genres, decades,
+    song_id, played,
     coalesce(reveal_at <= now(), false) AS revealed,
     CASE WHEN reveal_at > now()
       THEN (extract(epoch FROM reveal_at - now()) * 1000)::int END AS reveal_in,
@@ -186,10 +200,16 @@ export async function viewRoom(
     FROM bingo.player
     WHERE room_code = ${code} ORDER BY joined_at, id`;
   // A list without a song has nothing to play.
-  const genreList = await sql<Genre[]>`
-    SELECT id, name FROM bingo.genre
-    WHERE EXISTS (SELECT 1 FROM bingo.song_genre WHERE genre_id = id)
-    ORDER BY created_at, id`;
+  const genreList = await sql<RoomGenre[]>`
+    SELECT genre.id, name,
+      array_agg(DISTINCT year / 10 * 10 ORDER BY year / 10 * 10) AS decades
+    FROM bingo.genre
+    JOIN bingo.song_genre ON genre_id = genre.id
+    JOIN bingo.song ON song.id = song_id
+    GROUP BY genre.id ORDER BY genre.created_at, genre.id`;
+  const [fitting] = await sql<{ songs: number }[]>`
+    SELECT count(*)::int AS songs FROM bingo.song, bingo.room
+    WHERE code = ${code} AND ${sql.unsafe(FITS)}`;
   const spin = spinOf(room);
   const mine = players.find((p) => p.id === playerId);
   return {
@@ -211,6 +231,8 @@ export async function viewRoom(
     revealIn: hidden(room) ? room.reveal_in : null,
     genreList: [...genreList],
     genres: room.genres.length > 0 ? room.genres : genreList.map((g) => g.id),
+    decades: room.decades,
+    songs: fitting?.songs ?? 0,
     me:
       mine?.card && mine.marks
         ? {
@@ -280,6 +302,14 @@ export async function act(
       return null;
     }
 
+    if (action.type === "decades") {
+      if (!host) return "forbidden";
+      await tx`
+        UPDATE bingo.room SET decades = ${tx.json({ ...action.decades })}
+        WHERE code = ${code}`;
+      return null;
+    }
+
     if (action.type === "genres") {
       if (!host) return "forbidden";
       await tx`
@@ -300,14 +330,12 @@ export async function act(
       if (!host) return "forbidden";
       if (room.phase !== "playing") return "refused";
       const color = COLORS[Math.floor(Math.random() * COLORS.length)] as Color;
-      // A song of the chosen lists the room has not heard; once all have
-      // played, any of them.
+      // A song of the chosen lists and decades the room has not heard; once
+      // all have played, any of them.
       const [drawn] = action.device
         ? await tx<{ id: string }[]>`
-            SELECT id FROM bingo.song
-            WHERE ${room.genres.length === 0} OR EXISTS (
-              SELECT 1 FROM bingo.song_genre
-              WHERE song_id = song.id AND genre_id = ANY(${room.genres}))
+            SELECT id FROM bingo.song, bingo.room
+            WHERE code = ${code} AND ${tx.unsafe(FITS)}
             ORDER BY id = ANY(${room.played}), random() LIMIT 1`
         : [];
       const song = drawn?.id ?? null;

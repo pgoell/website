@@ -8,7 +8,6 @@ import {
   CATEGORY,
   COLORS,
   type Color,
-  type Genre,
   NAME_MAX,
   type PlayerView,
   VOTES,
@@ -18,6 +17,7 @@ import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
 import { Countdown, Guess } from "./guess";
 import { PlayerBar } from "./player-bar";
+import { RoomSongs } from "./room-songs";
 import { usePlayer } from "./use-player";
 import { useRoom } from "./use-room";
 import { Wheel } from "./wheel";
@@ -158,53 +158,6 @@ function Key({ active }: { active: Color | null }) {
   );
 }
 
-/** The lists the songs come from. The host switches them; the rest read. */
-function Genres({
-  all,
-  chosen,
-  onChange,
-}: {
-  all: Genre[];
-  chosen: string[];
-  onChange?: (genres: string[]) => void;
-}) {
-  const t = useTranslations("games.bingo");
-  return (
-    <div className={s.field}>
-      <span className={s.label}>{t("room.genres")}</span>
-      <div className={s.chips}>
-        {all
-          .filter((genre) => onChange || chosen.includes(genre.id))
-          .map(({ id, name }) => {
-            const on = chosen.includes(id);
-            return onChange ? (
-              <button
-                key={id}
-                type="button"
-                className={s.chip}
-                data-on={on || undefined}
-                aria-pressed={on}
-                // The last list stays: a room plays from at least one.
-                disabled={on && chosen.length === 1}
-                onClick={() =>
-                  onChange(
-                    on ? chosen.filter((g) => g !== id) : [...chosen, id],
-                  )
-                }
-              >
-                {name}
-              </button>
-            ) : (
-              <span key={id} className={s.chip} data-on>
-                {name}
-              </span>
-            );
-          })}
-      </div>
-    </div>
-  );
-}
-
 export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
   const {
@@ -218,6 +171,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     spin,
     reveal,
     setGenres,
+    setDecades,
     answer,
     judge,
     toLobby,
@@ -319,11 +273,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           playing={false}
           onKick={room.host ? kick : undefined}
         />
-        <Genres
-          all={room.genreList}
-          chosen={room.genres}
-          onChange={room.host ? setGenres : undefined}
-        />
+        <RoomSongs room={room} setGenres={setGenres} setDecades={setDecades} />
         {problem}
         {room.host ? (
           <>
@@ -331,7 +281,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
               type="button"
               className={s.btn}
               onClick={start}
-              disabled={busy}
+              disabled={busy || room.songs === 0}
             >
               {t("room.start")}
             </button>
@@ -476,7 +426,11 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                     player.wake();
                     void spin(player.device);
                   }}
-                  disabled={busy || turning}
+                  disabled={
+                    busy ||
+                    turning ||
+                    (player.device !== null && room.songs === 0)
+                  }
                 >
                   {t("room.spin")}
                 </button>
@@ -547,10 +501,10 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                 </p>
               )}
             </div>
-            <Genres
-              all={room.genreList}
-              chosen={room.genres}
-              onChange={setGenres}
+            <RoomSongs
+              room={room}
+              setGenres={setGenres}
+              setDecades={setDecades}
             />
           </>
         )}

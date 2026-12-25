@@ -10,7 +10,7 @@ import {
   savePlayerName,
   sendAction,
 } from "@/lib/bingo/client";
-import type { Action, RoomView, Vote } from "@/lib/bingo/types";
+import type { Action, Decades, RoomView, Vote } from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
 
@@ -29,6 +29,7 @@ export interface UseRoomResult {
   spin: (device?: string | null) => Promise<void>;
   reveal: () => Promise<void>;
   setGenres: (genres: string[]) => Promise<void>;
+  setDecades: (decades: Decades) => Promise<void>;
   answer: (text: string) => Promise<void>;
   /** The host overrules the checker for the player in this seat. */
   judge: (seat: number, right: boolean) => Promise<void>;
@@ -60,11 +61,15 @@ export function useRoom(code: string): UseRoomResult {
 
   const playerIdRef = useRef<string | null>(null);
   const seqRef = useRef(0);
+  const actingRef = useRef(0);
   const pollErrorRef = useRef(false);
   const stoppedRef = useRef(false);
 
   const fetchLatest = useCallback(
     async (signal?: AbortSignal) => {
+      // An action answers the room itself; a poll beside it could bring back
+      // the room from before.
+      if (actingRef.current > 0) return;
       const seq = ++seqRef.current;
       try {
         const next = await getRoom(upperCode, playerIdRef.current, signal);
@@ -179,6 +184,7 @@ export function useRoom(code: string): UseRoomResult {
       setBusy(true);
       setError(null);
       pollErrorRef.current = false;
+      actingRef.current += 1;
       const seq = ++seqRef.current;
       try {
         const next = await sendAction(upperCode, action, playerIdRef.current);
@@ -193,6 +199,7 @@ export function useRoom(code: string): UseRoomResult {
           setError(toError(err));
         }
       } finally {
+        actingRef.current -= 1;
         setBusy(false);
       }
     },
@@ -206,8 +213,19 @@ export function useRoom(code: string): UseRoomResult {
     [act],
   );
   const reveal = useCallback(() => act({ type: "reveal" }), [act]);
+  const setDecades = useCallback(
+    (decades: Decades) => {
+      // Shown at once: the next tap builds on this one, not on the answer.
+      setRoom((was) => was && { ...was, decades });
+      return act({ type: "decades", decades });
+    },
+    [act],
+  );
   const setGenres = useCallback(
-    (genres: string[]) => act({ type: "genres", genres }),
+    (genres: string[]) => {
+      setRoom((was) => was && { ...was, genres });
+      return act({ type: "genres", genres });
+    },
     [act],
   );
   const mark = useCallback(
@@ -274,6 +292,7 @@ export function useRoom(code: string): UseRoomResult {
     spin,
     reveal,
     setGenres,
+    setDecades,
     answer,
     judge,
     toLobby,
