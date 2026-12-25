@@ -453,7 +453,17 @@
         "noGuess": "kein Tipp",
         "right": "richtig",
         "wrong": "falsch",
-        "cardWrong": "Diesmal nicht. Warte auf den nächsten Dreh."
+        "cardWrong": "Diesmal nicht. Warte auf den nächsten Dreh.",
+        "appeal": {
+          "ask": "Einspruch: die anderen abstimmen lassen",
+          "open": "Einspruch: {cast} von {of} haben abgestimmt",
+          "granted": "Einspruch angenommen",
+          "denied": "Einspruch abgelehnt",
+          "yes": "Zählt",
+          "no": "Zählt nicht",
+          "pass": "Egal"
+        },
+        "cardAppeal": "Dein Einspruch liegt bei den anderen."
       },
       "genres": {
         "pop": "Pop",

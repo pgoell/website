@@ -10,6 +10,7 @@ import { dealCard, hasBingo, mayMark, roomCode } from "./card";
 import { drawSong, songOf } from "./songs";
 import {
   type Action,
+  type Appeal,
   type Card,
   COLORS,
   COUNTDOWN_MS,
@@ -21,6 +22,7 @@ import {
   PLAYERS_MAX,
   type RoomView,
   type Spin,
+  type Vote,
 } from "./types";
 
 /** Why a request was turned down: 404, 403 and 409 in the routes. */
@@ -49,6 +51,7 @@ type PlayerRow = {
   answer: string | null;
   answer_spin: number | null;
   ruling: boolean | null;
+  appeal: { spin: number; votes: Record<string, Vote> } | null;
 };
 
 const ROOM_HOURS = 24;
@@ -69,12 +72,50 @@ const hidden = (room: RoomRow): boolean =>
 const guessOf = (room: RoomRow, player: PlayerRow): string | null =>
   player.answer_spin === room.spin_n ? player.answer : null;
 
-/** Whether the guess counts, once the song shows: the host's ruling first. */
-function rightOf(room: RoomRow, player: PlayerRow): boolean | null {
+/**
+ * The player's appeal for this spin, as `asker` sees it: the others vote, and
+ * once all have, it is granted unless more said no than yes.
+ */
+function appealOf(
+  room: RoomRow,
+  player: PlayerRow,
+  players: PlayerRow[],
+  asker?: PlayerRow,
+): Appeal | null {
+  if (player.appeal?.spin !== room.spin_n) return null;
+  const votes = players
+    .filter((p) => p !== player)
+    .map((p) => player.appeal?.votes[p.id]);
+  const cast = votes.filter(Boolean).length;
+  const count = (vote: Vote) => votes.filter((v) => v === vote).length;
+  return {
+    state:
+      cast < votes.length
+        ? "open"
+        : count("no") > count("yes")
+          ? "denied"
+          : "granted",
+    cast,
+    of: votes.length,
+    mine: (asker && player.appeal.votes[asker.id]) ?? null,
+  };
+}
+
+/**
+ * Whether the guess counts, once the song shows: the host's ruling first,
+ * then a decided appeal, then the checker.
+ */
+function rightOf(
+  room: RoomRow,
+  player: PlayerRow,
+  players: PlayerRow[],
+): boolean | null {
   const song = room.song_id && room.revealed ? songOf(room.song_id) : null;
   const guess = guessOf(room, player);
   if (!song || !room.spin_color) return null;
   if (player.ruling !== null) return player.ruling;
+  const appeal = appealOf(room, player, players)?.state;
+  if (appeal === "granted") return true;
   return guess !== null && isRight(room.spin_color, guess, song);
 }
 
@@ -130,7 +171,8 @@ export async function viewRoom(
     SELECT ${sql.unsafe(ROOM_COLUMNS)} FROM bingo.room WHERE code = ${code}`;
   if (!room) return null;
   const players = await sql<PlayerRow[]>`
-    SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling
+    SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling,
+      appeal
     FROM bingo.player
     WHERE room_code = ${code} ORDER BY joined_at, id`;
   const spin = spinOf(room);
@@ -146,7 +188,8 @@ export async function viewRoom(
       me: p === mine,
       answered: hidden(room) && guessOf(room, p) !== null,
       answer: room.song_id && room.revealed ? guessOf(room, p) : null,
-      right: rightOf(room, p),
+      right: rightOf(room, p, players),
+      appeal: appealOf(room, p, players, mine),
     })),
     spin,
     song: !room.song_id
@@ -165,7 +208,7 @@ export async function viewRoom(
               room.phase === "playing" &&
               spin !== null &&
               !hidden(room) &&
-              rightOf(room, mine) !== false &&
+              rightOf(room, mine, players) !== false &&
               mine.marked_spin !== spin.n,
             answer: room.song_id ? guessOf(room, mine) : null,
           }
@@ -238,7 +281,8 @@ export async function act(
     }
 
     const players = await tx<PlayerRow[]>`
-      SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling
+      SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling,
+      appeal
       FROM bingo.player
       WHERE room_code = ${code} ORDER BY joined_at, id FOR UPDATE`;
     if (action.type === "judge") {
@@ -252,6 +296,38 @@ export async function act(
 
     const me = players.find((p) => p.id === action.player);
     if (!me) return "forbidden";
+
+    if (action.type === "appeal") {
+      if (
+        guessOf(room, me) === null ||
+        me.ruling !== null ||
+        rightOf(room, me, players) !== false ||
+        me.appeal?.spin === room.spin_n
+      )
+        return "refused";
+      const appeal = { spin: room.spin_n, votes: {} };
+      await tx`
+        UPDATE bingo.player SET appeal = ${tx.json(appeal)} WHERE id = ${me.id}`;
+      return null;
+    }
+
+    if (action.type === "vote") {
+      const asked = players[action.seat];
+      if (
+        !asked?.appeal ||
+        asked === me ||
+        appealOf(room, asked, players)?.state !== "open"
+      )
+        return "refused";
+      const appeal = {
+        ...asked.appeal,
+        votes: { ...asked.appeal.votes, [me.id]: action.vote },
+      };
+      await tx`
+        UPDATE bingo.player SET appeal = ${tx.json(appeal)}
+        WHERE id = ${asked.id}`;
+      return null;
+    }
 
     if (action.type === "answer") {
       if (!hidden(room)) return "refused";
@@ -272,7 +348,7 @@ export async function act(
     if (
       room.phase !== "playing" ||
       hidden(room) ||
-      rightOf(room, me) === false ||
+      rightOf(room, me, players) === false ||
       !me.card ||
       !me.marks ||
       !mayMark(me.card, me.marks, me.marked_spin, spinOf(room), action.cell)

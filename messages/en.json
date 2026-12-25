@@ -453,7 +453,17 @@
         "noGuess": "no guess",
         "right": "right",
         "wrong": "wrong",
-        "cardWrong": "Not this time. Wait for the next spin."
+        "cardWrong": "Not this time. Wait for the next spin.",
+        "appeal": {
+          "ask": "Appeal: ask the others to let it count",
+          "open": "Appeal: {cast} of {of} have voted",
+          "granted": "Appeal granted",
+          "denied": "Appeal denied",
+          "yes": "Count it",
+          "no": "Reject",
+          "pass": "Don't care"
+        },
+        "cardAppeal": "Your appeal is with the others."
       },
       "genres": {
         "pop": "Pop",

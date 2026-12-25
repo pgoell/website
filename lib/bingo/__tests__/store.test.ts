@@ -59,6 +59,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     answered: false,
     answer: null,
     right: null,
+    appeal: null,
   };
 
   it("joins a lobby and shows each player only their own seat", async () => {
@@ -301,6 +302,66 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     ).toBeNull();
     expect((await view(ben)).players[1]?.right).toBe(true);
     expect(await mark(ben, benCell)).toBeNull();
+  });
+
+  it("lets the others vote, unseen, on an appeal against the checker", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    const cem = await join("Cem");
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    const appeal = (player: string) =>
+      act(sql, code, { type: "appeal", player }, null);
+    const vote = (player: string, seat: number, v: "yes" | "no" | "pass") =>
+      act(sql, code, { type: "vote", player, seat, vote: v }, null);
+    for (const player of [ana, ben, cem])
+      await act(sql, code, { type: "answer", player, text: "1901" }, null);
+    expect(await appeal(ana)).toBe("refused");
+    await pass();
+
+    expect(await appeal(ana)).toBeNull();
+    expect(await appeal(ana)).toBe("refused");
+    expect(await vote(ana, 0, "yes")).toBe("refused");
+    expect(await vote(ben, 1, "yes")).toBe("refused");
+    expect(await vote(ben, 0, "no")).toBeNull();
+    expect(await vote(ben, 0, "pass")).toBeNull();
+
+    const open = await view(cem);
+    expect(open.players[0]?.appeal).toEqual({
+      state: "open",
+      cast: 1,
+      of: 2,
+      mine: null,
+    });
+    expect((await view(ben)).players[0]?.appeal?.mine).toBe("pass");
+    expect(open.players[0]?.right).toBe(false);
+    expect(JSON.stringify(open)).not.toContain(ben);
+
+    // Nobody against it: it counts.
+    expect(await vote(cem, 0, "pass")).toBeNull();
+    const granted = await view(ana);
+    expect(granted.players[0]?.appeal?.state).toBe("granted");
+    expect(granted.players[0]?.right).toBe(true);
+    expect(granted.me?.canMark).toBe(true);
+    expect(await vote(cem, 0, "no")).toBe("refused");
+
+    // More against than for: it does not.
+    await appeal(ben);
+    await vote(ana, 1, "no");
+    await vote(cem, 1, "pass");
+    const denied = await view(ben);
+    expect(denied.players[1]?.appeal?.state).toBe("denied");
+    expect(denied.me?.canMark).toBe(false);
+
+    // The host has the last word, and a new spin clears it all.
+    await act(sql, code, { type: "judge", seat: 0, right: false }, HOST);
+    expect((await view(ana)).players[0]?.right).toBe(false);
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    expect((await view(ana)).players.map((p) => p.appeal)).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("lets the host start the countdown before everyone has guessed", async () => {

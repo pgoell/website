@@ -10,7 +10,7 @@ import {
   savePlayerName,
   sendAction,
 } from "@/lib/bingo/client";
-import type { Action, Genre, RoomView } from "@/lib/bingo/types";
+import type { Action, Genre, RoomView, Vote } from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
 
@@ -32,6 +32,10 @@ export interface UseRoomResult {
   answer: (text: string) => Promise<void>;
   /** The host overrules the checker for the player in this seat. */
   judge: (seat: number, right: boolean) => Promise<void>;
+  /** Ask the others to let the own guess count. */
+  appeal: () => Promise<void>;
+  /** Vote on the appeal of the player in this seat. */
+  vote: (seat: number, vote: Vote) => Promise<void>;
   mark: (cell: number) => Promise<void>;
 }
 
@@ -220,6 +224,18 @@ export function useRoom(code: string): UseRoomResult {
     [act],
   );
 
+  const appeal = useCallback(async () => {
+    const player = playerIdRef.current;
+    if (player) await act({ type: "appeal", player });
+  }, [act]);
+  const vote = useCallback(
+    async (seat: number, v: Vote) => {
+      const player = playerIdRef.current;
+      if (player) await act({ type: "vote", player, seat, vote: v });
+    },
+    [act],
+  );
+
   // The song shows when the countdown ends, not at the next poll.
   const revealIn = room?.revealIn ?? null;
   useEffect(() => {
@@ -241,6 +257,8 @@ export function useRoom(code: string): UseRoomResult {
     setGenres,
     answer,
     judge,
+    appeal,
+    vote,
     mark,
   };
 }
