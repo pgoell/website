@@ -406,7 +406,7 @@
       },
       "room": {
         "loading": "Suche den Raum…",
-        "notFound": "Den Raum {code} gibt es nicht. Vielleicht ist er schon zu.",
+        "notFound": "Den Raum {code} gibt es nicht. Vielleicht hat der Host ihn geschlossen.",
         "backHome": "Zurück zum Anfang",
         "roomCode": "Raum",
         "copyLink": "Link kopieren",
@@ -421,8 +421,7 @@
         "waitingForHost": "Sobald alle da sind, teilt der Host die Karten aus.",
         "spin": "Drehen",
         "newRound": "Neue Runde",
-        "newRoundConfirm": "Neue Karten für alle, alle Kreuze weg?",
-        "confirm": "Neue Runde",
+        "newRoundConfirm": "Die Runde endet und alle gehen zurück in die Lobby. Mit denselben Mitspielern?",
         "cancel": "Weiterspielen",
         "guess": "Gesucht",
         "turning": "Dreht sich…",
@@ -463,7 +462,11 @@
           "no": "Zählt nicht",
           "pass": "Egal"
         },
-        "cardAppeal": "Dein Einspruch liegt bei den anderen."
+        "cardAppeal": "Dein Einspruch liegt bei den anderen.",
+        "samePlayers": "Dieselben Mitspieler",
+        "newPlayers": "Lobby leeren",
+        "kick": "Entfernen",
+        "close": "Raum schließen"
       },
       "library": {
         "title": "Songlisten",

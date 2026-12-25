@@ -27,9 +27,12 @@ function Players({
   onJudge,
   onAppeal,
   onVote,
+  onKick,
 }: {
   players: PlayerView[];
   playing: boolean;
+  /** For the host: take a player's seat away. */
+  onKick?: (seat: number) => void;
   onAppeal?: () => void;
   onVote?: (seat: number, vote: Vote) => void;
   /** For the host, once the guesses show: overrule the checker. */
@@ -59,6 +62,17 @@ function Players({
                 <span className={s.count}>
                   {player.bingo && <b className={s.won}>{t("bingo")}</b>}
                   {t("markedCount", { count: player.marked })}
+                </span>
+              )}
+              {onKick && !player.me && (
+                <span className={s.appeal}>
+                  <button
+                    type="button"
+                    className={s.linkButton}
+                    onClick={() => onKick(i)}
+                  >
+                    {t("kick")}
+                  </button>
                 </span>
               )}
               {player.right !== null && (
@@ -205,6 +219,9 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     setGenres,
     answer,
     judge,
+    toLobby,
+    kick,
+    close,
     appeal,
     vote,
     mark,
@@ -295,7 +312,11 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             ))}
           </p>
         </div>
-        <Players players={room.players} playing={false} />
+        <Players
+          players={room.players}
+          playing={false}
+          onKick={room.host ? kick : undefined}
+        />
         <Genres
           all={room.genreList}
           chosen={room.genres}
@@ -303,14 +324,21 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         />
         {problem}
         {room.host ? (
-          <button
-            type="button"
-            className={s.btn}
-            onClick={start}
-            disabled={busy}
-          >
-            {t("room.start")}
-          </button>
+          <>
+            <button
+              type="button"
+              className={s.btn}
+              onClick={start}
+              disabled={busy}
+            >
+              {t("room.start")}
+            </button>
+            <p className={s.note}>
+              <button type="button" className={s.linkButton} onClick={close}>
+                {t("room.close")}
+              </button>
+            </p>
+          </>
         ) : (
           <p className={s.note}>{t("room.waitingForHost")}</p>
         )}
@@ -385,25 +413,38 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           (asking ? (
             <div className={s.field}>
               <p className={s.note}>{t("room.newRoundConfirm")}</p>
-              <div className={s.actions}>
-                <button
-                  type="button"
-                  className={s.btn}
-                  onClick={() => {
-                    setAsking(false);
-                    void start();
-                  }}
-                >
-                  {t("room.confirm")}
+              <button
+                type="button"
+                className={s.btn}
+                onClick={() => {
+                  setAsking(false);
+                  void toLobby(true);
+                }}
+              >
+                {t("room.samePlayers")}
+              </button>
+              <button
+                type="button"
+                className={s.btnQuiet}
+                onClick={() => {
+                  setAsking(false);
+                  void toLobby(false);
+                }}
+              >
+                {t("room.newPlayers")}
+              </button>
+              <button
+                type="button"
+                className={s.btnQuiet}
+                onClick={() => setAsking(false)}
+              >
+                {t("room.cancel")}
+              </button>
+              <p className={s.note}>
+                <button type="button" className={s.linkButton} onClick={close}>
+                  {t("room.close")}
                 </button>
-                <button
-                  type="button"
-                  className={s.btnQuiet}
-                  onClick={() => setAsking(false)}
-                >
-                  {t("room.cancel")}
-                </button>
-              </div>
+              </p>
             </div>
           ) : (
             <div className={s.actions}>
@@ -473,6 +514,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           onJudge={room.host ? judge : undefined}
           onAppeal={appeal}
           onVote={vote}
+          onKick={room.host ? kick : undefined}
         />
         {room.host && (
           <>

@@ -383,6 +383,40 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     ]);
   });
 
+  it("goes back to the lobby, removes a player and closes", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "spin" }, HOST);
+    for (const action of [
+      { type: "lobby", keep: true },
+      { type: "kick", seat: 0 },
+      { type: "close" },
+    ] as const)
+      expect(await act(sql, code, action, "ana@x.de")).toBe("forbidden");
+
+    await act(sql, code, { type: "lobby", keep: true }, HOST);
+    const lobby = await view(ana);
+    expect(lobby.phase).toBe("lobby");
+    expect(lobby.spin).toBeNull();
+    expect(lobby.me).toBeNull();
+    expect(lobby.players.map((p) => p.name)).toEqual(["Ana", "Ben"]);
+
+    expect(await act(sql, code, { type: "kick", seat: 5 }, HOST)).toBe(
+      "refused",
+    );
+    await act(sql, code, { type: "kick", seat: 0 }, HOST);
+    expect((await view(ana)).players.map((p) => [p.name, p.me])).toEqual([
+      ["Ben", false],
+    ]);
+
+    await act(sql, code, { type: "lobby", keep: false }, HOST);
+    expect((await view(ben)).players).toEqual([]);
+
+    await act(sql, code, { type: "close" }, HOST);
+    expect(await viewRoom(sql, code, null, HOST)).toBeNull();
+  });
+
   it("lets the host start the countdown before everyone has guessed", async () => {
     await join("Ana");
     await act(sql, code, { type: "start" }, HOST);

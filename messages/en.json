@@ -406,7 +406,7 @@
       },
       "room": {
         "loading": "Finding the room…",
-        "notFound": "There is no room {code}. It may have closed.",
+        "notFound": "There is no room {code}. The host may have closed it.",
         "backHome": "Back to the start",
         "roomCode": "Room",
         "copyLink": "Copy link",
@@ -421,8 +421,7 @@
         "waitingForHost": "The host deals the cards once everyone is in.",
         "spin": "Spin",
         "newRound": "New round",
-        "newRoundConfirm": "New cards for everyone, all crosses gone?",
-        "confirm": "New round",
+        "newRoundConfirm": "The round ends and everyone goes back to the lobby. With the same players?",
         "cancel": "Keep playing",
         "guess": "Guess",
         "turning": "Turning…",
@@ -463,7 +462,11 @@
           "no": "Reject",
           "pass": "Don't care"
         },
-        "cardAppeal": "Your appeal is with the others."
+        "cardAppeal": "Your appeal is with the others.",
+        "samePlayers": "Same players",
+        "newPlayers": "Empty the lobby",
+        "kick": "Remove",
+        "close": "Close the room"
       },
       "library": {
         "title": "Song lists",

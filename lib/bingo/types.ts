@@ -163,8 +163,13 @@ export interface JoinResponse {
  * `POST /api/bingo/rooms/{code}/action?player={playerId}`. Answers the new
  * `RoomView` for the asker (`player` as in the GET).
  *
- * - `start` (host): deal a card to every player and begin. Also starts a new
- *   round from a running game: new cards, no marks, no spin.
+ * - `start` (host): deal a card to every player and begin.
+ * - `lobby` (host): end the round and go back to the lobby, where people can
+ *   join and the lists can change. With `keep` the players stay seated;
+ *   without it every seat is cleared and everyone joins again.
+ * - `kick` (host): remove the player in seat `seat`. They can join again.
+ * - `close` (host): end the room for good. Answers 404, as every later call
+ *   does.
  * - `genres` (host): the genres to play from, at least one.
  * - `spin` (host, while playing): pick a colour at random. With `device`, the
  *   id of the Spotify player in the host's browser, also pick a song of the
@@ -190,6 +195,9 @@ export interface JoinResponse {
  */
 export type Action =
   | { type: "start" }
+  | { type: "lobby"; keep: boolean }
+  | { type: "kick"; seat: number }
+  | { type: "close" }
   | { type: "genres"; genres: string[] }
   | { type: "spin"; device?: string }
   | { type: "reveal" }

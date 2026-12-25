@@ -256,6 +256,26 @@ export async function act(
       return null;
     }
 
+    if (action.type === "close") {
+      if (!host) return "forbidden";
+      await tx`DELETE FROM bingo.room WHERE code = ${code}`;
+      return null;
+    }
+
+    if (action.type === "lobby") {
+      if (!host) return "forbidden";
+      if (action.keep)
+        await tx`
+          UPDATE bingo.player SET card = NULL, marks = NULL, marked_spin = NULL
+          WHERE room_code = ${code}`;
+      else await tx`DELETE FROM bingo.player WHERE room_code = ${code}`;
+      await tx`
+        UPDATE bingo.room
+        SET phase = 'lobby', spin_color = NULL, song_id = NULL
+        WHERE code = ${code}`;
+      return null;
+    }
+
     if (action.type === "genres") {
       if (!host) return "forbidden";
       await tx`
@@ -300,6 +320,14 @@ export async function act(
       appeal
       FROM bingo.player
       WHERE room_code = ${code} ORDER BY joined_at, id FOR UPDATE`;
+    if (action.type === "kick") {
+      if (!host) return "forbidden";
+      const seat = players[action.seat];
+      if (!seat) return "refused";
+      await tx`DELETE FROM bingo.player WHERE id = ${seat.id}`;
+      return null;
+    }
+
     if (action.type === "judge") {
       if (!host) return "forbidden";
       const seat = players[action.seat];
