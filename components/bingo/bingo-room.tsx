@@ -15,6 +15,7 @@ import {
 } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
+import { Countdown, Guess } from "./guess";
 import { usePlayer } from "./use-player";
 import { useRoom } from "./use-room";
 import { Wheel } from "./wheel";
@@ -22,9 +23,12 @@ import { Wheel } from "./wheel";
 function Players({
   players,
   playing,
+  onJudge,
 }: {
   players: PlayerView[];
   playing: boolean;
+  /** For the host, once the guesses show: overrule the checker. */
+  onJudge?: (seat: number, right: boolean) => void;
 }) {
   const t = useTranslations("games.bingo.room");
   return (
@@ -44,11 +48,28 @@ function Players({
               <span className={s.name}>
                 {player.name}
                 {player.me && <small>{t("you")}</small>}
+                {player.answered && <small>{t("answered")}</small>}
               </span>
               {playing && (
                 <span className={s.count}>
                   {player.bingo && <b className={s.won}>{t("bingo")}</b>}
                   {t("markedCount", { count: player.marked })}
+                </span>
+              )}
+              {player.right !== null && (
+                <span className={s.verdict} data-right={player.right}>
+                  <span>{player.answer ?? t("noGuess")}</span>
+                  {onJudge ? (
+                    <button
+                      type="button"
+                      className={s.linkButton}
+                      onClick={() => onJudge(i, !player.right)}
+                    >
+                      {t(player.right ? "right" : "wrong")}
+                    </button>
+                  ) : (
+                    <b>{t(player.right ? "right" : "wrong")}</b>
+                  )}
                 </span>
               )}
             </li>
@@ -133,6 +154,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     spin,
     reveal,
     setGenres,
+    answer,
+    judge,
     mark,
   } = useRoom(code);
   const player = usePlayer(code);
@@ -277,9 +300,27 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </strong>
           )}
         </div>
-        {active && room.song === "hidden" && (
-          <p className={s.note}>{t("room.listening")}</p>
-        )}
+        {active &&
+          room.song === "hidden" &&
+          (room.revealIn !== null ? (
+            <Countdown ms={room.revealIn} />
+          ) : (
+            <div className={s.field}>
+              {room.me && (
+                <Guess
+                  key={room.spin?.n}
+                  color={active}
+                  mine={room.me.answer}
+                  onAnswer={answer}
+                />
+              )}
+              <p className={s.note}>
+                {room.me?.answer
+                  ? t("room.locked", { answer: room.me.answer })
+                  : t("room.listening")}
+              </p>
+            </div>
+          ))}
         {active && room.song && room.song !== "hidden" && (
           <p className={s.answer} aria-live="polite">
             <strong>{room.song.title}</strong>
@@ -319,7 +360,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                   type="button"
                   className={s.btn}
                   onClick={reveal}
-                  disabled={busy || turning}
+                  disabled={busy || turning || room.revealIn !== null}
                 >
                   {t("room.reveal")}
                 </button>
@@ -346,6 +387,37 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </div>
           ))}
         <Key active={active} />
+      </div>
+
+      <div className={s.main}>
+        {room.me && (
+          <div className={s.field}>
+            {me?.bingo && <p className={s.bingo}>{t("room.bingo")}</p>}
+            <BingoCard
+              card={room.me.card}
+              marks={room.me.marks}
+              active={active}
+              canMark={room.me.canMark}
+              onMark={mark}
+            />
+            <p className={s.note}>
+              {!active
+                ? t("room.cardWait")
+                : room.song === "hidden"
+                  ? t("room.cardListen")
+                  : me?.right === false
+                    ? t("room.cardWrong")
+                    : room.me.canMark
+                      ? t("room.cardCanMark")
+                      : t("room.cardMarked")}
+            </p>
+          </div>
+        )}
+        <Players
+          players={room.players}
+          playing
+          onJudge={room.host ? judge : undefined}
+        />
         {room.host && (
           <>
             <div className={s.field}>
@@ -378,31 +450,6 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             <Genres chosen={room.genres} onChange={setGenres} />
           </>
         )}
-      </div>
-
-      <div className={s.main}>
-        {room.me && (
-          <div className={s.field}>
-            {me?.bingo && <p className={s.bingo}>{t("room.bingo")}</p>}
-            <BingoCard
-              card={room.me.card}
-              marks={room.me.marks}
-              active={active}
-              canMark={room.me.canMark}
-              onMark={mark}
-            />
-            <p className={s.note}>
-              {!active
-                ? t("room.cardWait")
-                : room.song === "hidden"
-                  ? t("room.cardListen")
-                  : room.me.canMark
-                    ? t("room.cardCanMark")
-                    : t("room.cardMarked")}
-            </p>
-          </div>
-        )}
-        <Players players={room.players} playing />
       </div>
     </div>
   );

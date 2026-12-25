@@ -38,6 +38,16 @@ const MIGRATIONS: string[] = [
     -- Tracks this room has heard, so none comes twice.
     ADD COLUMN played jsonb NOT NULL DEFAULT '[]';
   `,
+  `
+  -- The song shows once this time has come: a countdown, not a switch.
+  ALTER TABLE bingo.room DROP COLUMN revealed, ADD COLUMN reveal_at timestamptz;
+  ALTER TABLE bingo.player
+    -- The guess for the spin numbered answer_spin.
+    ADD COLUMN answer text,
+    ADD COLUMN answer_spin integer,
+    -- The host's ruling on that guess, when it overrules the checker.
+    ADD COLUMN ruling boolean;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

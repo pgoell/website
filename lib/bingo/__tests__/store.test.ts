@@ -53,6 +53,14 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
   });
   afterAll(() => sql.end());
 
+  const seat = {
+    marked: 0,
+    bingo: false,
+    answered: false,
+    answer: null,
+    right: null,
+  };
+
   it("joins a lobby and shows each player only their own seat", async () => {
     const ana = await join("Ana");
     await join("Ben");
@@ -62,11 +70,12 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       phase: "lobby",
       host: false,
       players: [
-        { name: "Ana", marked: 0, bingo: false, me: true },
-        { name: "Ben", marked: 0, bingo: false, me: false },
+        { ...seat, name: "Ana", me: true },
+        { ...seat, name: "Ben", me: false },
       ],
       spin: null,
       song: null,
+      revealIn: null,
       genres: [...GENRES],
       me: null,
     });
@@ -140,6 +149,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     expect(marked.players[0]?.marked).toBe(1);
     const seen = await view(ben);
     expect(seen.players[0]).toEqual({
+      ...seat,
       name: "Ana",
       marked: 1,
       bingo: false,
@@ -202,37 +212,105 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     expect(left?.n).toBe(0);
   });
 
-  it("keeps the song of a spin from everyone until the host reveals it", async () => {
+  // The countdown is over: no test waits five seconds.
+  const pass = () =>
+    sql`UPDATE bingo.room SET reveal_at = now() WHERE code = ${code}`;
+
+  it("keeps the song and the guesses from everyone until the reveal", async () => {
     const ana = await join("Ana");
+    const ben = await join("Ben");
     await act(sql, code, { type: "start" }, HOST);
     await act(sql, code, { type: "genres", genres: ["deutsch"] }, HOST);
     expect(await act(sql, code, { type: "reveal" }, HOST)).toBe("refused");
     await act(sql, code, { type: "spin", device: "d" }, HOST);
-
     const id = (await songToPlay(sql, code)) as string;
     const song = songOf(id);
+    const guess = (player: string, text: string) =>
+      act(sql, code, { type: "answer", player, text }, null);
+
+    expect(await guess(ana, "my secret guess")).toBeNull();
     for (const v of [
-      await view(ana),
-      await view(ana, HOST),
+      await view(ben),
+      await view(ben, HOST),
       await view(null),
     ]) {
       expect(v.song).toBe("hidden");
+      expect(v.revealIn).toBeNull();
+      expect(v.players.map((p) => p.answered)).toEqual([true, false]);
       expect(JSON.stringify(v)).not.toContain(id);
       expect(JSON.stringify(v)).not.toContain(song?.title);
+      expect(JSON.stringify(v)).not.toContain("my secret guess");
     }
-    const before = await view(ana);
-    expect(before.me?.canMark).toBe(false);
-    const cell = (before.me?.card ?? []).indexOf(before.spin?.color as never);
-    const mark = () =>
-      act(sql, code, { type: "mark", player: ana, cell }, null);
-    expect(await mark()).toBe("refused");
+    expect((await view(ana)).me?.answer).toBe("my secret guess");
+    expect((await view(ana)).me?.canMark).toBe(false);
 
     expect(await act(sql, code, { type: "reveal" }, "ana@x.de")).toBe(
       "forbidden",
     );
+    await pass();
+    expect((await view(ben)).song).toEqual(song);
+    expect(await guess(ben, "too late")).toBe("refused");
+  });
+
+  it("counts down once everyone has guessed, then checks the guesses", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    const song = songOf((await songToPlay(sql, code)) as string);
+    const color = (await view(ana)).spin?.color;
+    const right =
+      color === "yellow"
+        ? song?.artist
+        : color === "green"
+          ? song?.title
+          : String(song?.year);
+    const guess = (player: string, text: string) =>
+      act(sql, code, { type: "answer", player, text }, null);
+
+    await guess(ana, right as string);
+    expect((await view(ana)).revealIn).toBeNull();
+    await guess(ben, "1901");
+    const counting = await view(ana);
+    expect(counting.song).toBe("hidden");
+    expect(counting.revealIn).toBeGreaterThan(3000);
+    expect(await act(sql, code, { type: "reveal" }, HOST)).toBe("refused");
+
+    await pass();
+    const shown = await view(ana);
+    expect(shown.revealIn).toBeNull();
+    expect(shown.players.map((p) => [p.answer, p.right])).toEqual([
+      [right, true],
+      ["1901", false],
+    ]);
+    expect(shown.me?.canMark).toBe(true);
+    expect((await view(ben)).me?.canMark).toBe(false);
+    const cell = (shown.me?.card ?? []).indexOf(color as never);
+    const benCell = ((await view(ben)).me?.card ?? []).indexOf(color as never);
+    const mark = (player: string, at: number) =>
+      act(sql, code, { type: "mark", player, cell: at }, null);
+    expect(await mark(ben, benCell)).toBe("refused");
+    expect(await mark(ana, cell)).toBeNull();
+
+    // The host overrules the checker.
+    expect(
+      await act(sql, code, { type: "judge", seat: 1, right: true }, "ben@x.de"),
+    ).toBe("forbidden");
+    expect(
+      await act(sql, code, { type: "judge", seat: 1, right: true }, HOST),
+    ).toBeNull();
+    expect((await view(ben)).players[1]?.right).toBe(true);
+    expect(await mark(ben, benCell)).toBeNull();
+  });
+
+  it("lets the host start the countdown before everyone has guessed", async () => {
+    await join("Ana");
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
     expect(await act(sql, code, { type: "reveal" }, HOST)).toBeNull();
-    expect((await view(ana)).song).toEqual(song);
-    expect(await mark()).toBeNull();
+    expect((await view(null)).revealIn).toBeGreaterThan(3000);
+    await pass();
+    expect((await view(null)).players[0]?.right).toBe(false);
   });
 
   it("plays from the chosen genres and no song twice", async () => {

@@ -31,6 +31,9 @@ export const CODE_LENGTH = 4;
 export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const NAME_MAX = 20;
 export const PLAYERS_MAX = 20;
+export const ANSWER_MAX = 60;
+/** How long everyone waits between the last guess and the reveal. */
+export const COUNTDOWN_MS = 5000;
 
 /** The genres of the song list (`songs.json`). */
 export const GENRES = [
@@ -70,6 +73,15 @@ export interface PlayerView {
   bingo: boolean;
   /** True for the player who asked. */
   me: boolean;
+  /** They have typed a guess for the song of this spin. */
+  answered: boolean;
+  /** Their guess, once the song is revealed. */
+  answer: string | null;
+  /**
+   * Whether the guess is right, once the song is revealed: the checker's
+   * verdict, or the host's when the host overruled it.
+   */
+  right: boolean | null;
 }
 
 /** The asking player's own card. Null in the lobby, before cards are dealt. */
@@ -77,10 +89,12 @@ export interface MyCard {
   card: Card;
   marks: Marks;
   /**
-   * False before a spin, while its song is still hidden, and once they marked
-   * a square for it.
+   * False before a spin, while its song is still hidden, after a wrong
+   * guess, and once they marked a square for it.
    */
   canMark: boolean;
+  /** Their own guess for the song of this spin. */
+  answer: string | null;
 }
 
 /**
@@ -97,9 +111,14 @@ export interface RoomView {
   spin: Spin | null;
   /**
    * The song of this spin: "hidden" while it plays and nobody may know it,
-   * the song once the host reveals it, null when the spin came without music.
+   * the song once it is revealed, null when the spin came without music.
    */
   song: Song | "hidden" | null;
+  /**
+   * Milliseconds until the hidden song is revealed, while the countdown
+   * runs: it starts when every player has guessed or the host says so.
+   */
+  revealIn: number | null;
   /** The genres the host plays from. */
   genres: Genre[];
   me: MyCard | null;
@@ -137,11 +156,17 @@ export interface JoinResponse {
  *   id of the Spotify player in the host's browser, also pick a song of the
  *   chosen genres that has not played in this room and start it there. 502
  *   when Spotify does not start it; the spin stands.
- * - `reveal` (host): show everyone the song of this spin.
+ * - `answer` (a player, while the song is hidden): their guess, which they
+ *   may change until the reveal. The last player's guess starts the
+ *   countdown.
+ * - `reveal` (host): start the countdown now, whoever has not guessed.
+ * - `judge` (host, once revealed): overrule the checker for the player in
+ *   seat `seat` (their place in `players`).
  * - `mark` (a player, while playing): mark square `cell` (0 to 24). Allowed
  *   when the square has the colour of the current spin, is not marked yet, the
- *   player has not marked for this spin, and its song, if any, is revealed.
- *   Players judge their own answers.
+ *   player has not marked for this spin, and, when the spin has a song, it is
+ *   revealed and their guess was right. Without a song players judge
+ *   themselves.
  *
  * 403 when the asker may not do it, 409 when the rules forbid it.
  */
@@ -150,6 +175,8 @@ export type Action =
   | { type: "genres"; genres: Genre[] }
   | { type: "spin"; device?: string }
   | { type: "reveal" }
+  | { type: "answer"; player: string; text: string }
+  | { type: "judge"; seat: number; right: boolean }
   | { type: "mark"; player: string; cell: number };
 
 export interface ApiError {

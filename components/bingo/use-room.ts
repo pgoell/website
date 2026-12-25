@@ -29,6 +29,9 @@ export interface UseRoomResult {
   spin: (device?: string | null) => Promise<void>;
   reveal: () => Promise<void>;
   setGenres: (genres: Genre[]) => Promise<void>;
+  answer: (text: string) => Promise<void>;
+  /** The host overrules the checker for the player in this seat. */
+  judge: (seat: number, right: boolean) => Promise<void>;
   mark: (cell: number) => Promise<void>;
 }
 
@@ -205,6 +208,26 @@ export function useRoom(code: string): UseRoomResult {
     [act],
   );
 
+  const answer = useCallback(
+    async (text: string) => {
+      const player = playerIdRef.current;
+      if (player) await act({ type: "answer", player, text });
+    },
+    [act],
+  );
+  const judge = useCallback(
+    (seat: number, right: boolean) => act({ type: "judge", seat, right }),
+    [act],
+  );
+
+  // The song shows when the countdown ends, not at the next poll.
+  const revealIn = room?.revealIn ?? null;
+  useEffect(() => {
+    if (revealIn === null) return;
+    const timer = setTimeout(() => void fetchLatest(), revealIn + 150);
+    return () => clearTimeout(timer);
+  }, [revealIn, fetchLatest]);
+
   return {
     room,
     loading,
@@ -216,6 +239,8 @@ export function useRoom(code: string): UseRoomResult {
     spin,
     reveal,
     setGenres,
+    answer,
+    judge,
     mark,
   };
 }

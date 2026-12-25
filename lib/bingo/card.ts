@@ -5,6 +5,7 @@
 
 import {
   type Action,
+  ANSWER_MAX,
   type Card,
   CODE_ALPHABET,
   CODE_LENGTH,
@@ -90,6 +91,21 @@ export function parseAction(body: unknown): Action | null {
     b.genres.every((g) => GENRES.includes(g))
   )
     return { type: "genres", genres: [...new Set(b.genres as Genre[])] };
+  if (
+    b.type === "answer" &&
+    typeof b.player === "string" &&
+    typeof b.text === "string" &&
+    b.text.trim().length > 0 &&
+    b.text.trim().length <= ANSWER_MAX
+  )
+    return { type: "answer", player: b.player, text: b.text.trim() };
+  if (
+    b.type === "judge" &&
+    Number.isInteger(b.seat) &&
+    (b.seat as number) >= 0 &&
+    typeof b.right === "boolean"
+  )
+    return { type: "judge", seat: b.seat as number, right: b.right };
   if (
     b.type === "mark" &&
     typeof b.player === "string" &&

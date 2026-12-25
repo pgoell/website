@@ -427,7 +427,7 @@
         "guess": "Guess",
         "turning": "Turning…",
         "beforeSpin": "Waiting for the first spin",
-        "cardCanMark": "Got it right? Cross off one of the lit squares.",
+        "cardCanMark": "Right! Cross off one of the lit squares.",
         "cardMarked": "Crossed off. Wait for the next spin.",
         "cardWait": "Your card. Wait for the spin.",
         "squareMarked": "{category}, crossed off",
@@ -442,8 +442,18 @@
           "error": "Spotify did not connect. The login may be missing the permission to play."
         },
         "reveal": "Reveal",
-        "listening": "Listen. The host reveals the song when everyone has guessed.",
-        "cardListen": "Listen and guess. You cross off once the song is revealed."
+        "listening": "Listen and type your guess. The song shows once everyone is in.",
+        "cardListen": "Listen and guess. A right guess crosses off a square.",
+        "guessYear": "Year",
+        "guessText": "Your guess",
+        "lockIn": "Lock in",
+        "change": "Change",
+        "locked": "Your guess: {answer}. You can change it until the reveal.",
+        "answered": "in",
+        "noGuess": "no guess",
+        "right": "right",
+        "wrong": "wrong",
+        "cardWrong": "Not this time. Wait for the next spin."
       },
       "genres": {
         "pop": "Pop",
