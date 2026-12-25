@@ -1,0 +1,118 @@
+/**
+ * Song bingo, played together: a host opens a room, the others join with its
+ * code, everyone gets a card of coloured squares, and each spin picks the
+ * colour, which is the thing to guess about the song that plays next.
+ *
+ * This file is the contract between the server (`lib/bingo/store.ts`,
+ * `app/api/bingo/`) and the browser (`components/bingo/`).
+ */
+
+export const COLORS = ["blue", "pink", "yellow", "green", "purple"] as const;
+export type Color = (typeof COLORS)[number];
+
+/** What a colour asks for. */
+export const CATEGORY = {
+  blue: "yearRange", // the release year, three years either way
+  pink: "year", // the exact release year
+  yellow: "artist",
+  green: "title", // the exact song name
+  purple: "decade", // 70s, 80s, ...
+} as const satisfies Record<Color, string>;
+export type Category = (typeof CATEGORY)[Color];
+
+/** A card is 5 by 5, row by row, five squares of each colour. */
+export const SIZE = 5;
+export type Card = Color[];
+/** One flag per square of the card, in the same order. */
+export type Marks = boolean[];
+
+export const CODE_LENGTH = 4;
+/** Room codes: capital letters without the ones that read alike (no I, O). */
+export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const NAME_MAX = 20;
+export const PLAYERS_MAX = 20;
+
+export type Phase = "lobby" | "playing";
+
+/** The spin everyone sees. `n` counts up, so a new spin is a new `n`. */
+export interface Spin {
+  n: number;
+  color: Color;
+}
+
+/** A player as the others see them. */
+export interface PlayerView {
+  name: string;
+  /** How many squares they have marked. */
+  marked: number;
+  /** A full row, column or diagonal. */
+  bingo: boolean;
+  /** True for the player who asked. */
+  me: boolean;
+}
+
+/** The asking player's own card. Null in the lobby, before cards are dealt. */
+export interface MyCard {
+  card: Card;
+  marks: Marks;
+  /** False once they marked a square for the current spin. */
+  canMark: boolean;
+}
+
+/**
+ * `GET /api/bingo/rooms/{code}?player={playerId}`: the room as one player
+ * sees it. Polled every 1.5 seconds. 404 `{ error }` when there is no such
+ * room. `player` is optional: without it (or with an unknown id) `me` is null.
+ */
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  /** The asker is signed in as the person who opened the room. */
+  host: boolean;
+  players: PlayerView[];
+  spin: Spin | null;
+  me: MyCard | null;
+}
+
+/**
+ * `POST /api/bingo/rooms`: open a room. Signed-in people only (401
+ * otherwise). No body. Answers `{ code }`.
+ */
+export interface CreateResponse {
+  code: string;
+}
+
+/**
+ * `POST /api/bingo/rooms/{code}/join` with `{ name }`: take a seat. Answers
+ * `{ playerId }`, a secret the browser keeps in localStorage and sends with
+ * every later call. Joining a game that already plays deals a card at once.
+ * 400 on a bad name, 409 when the room is full.
+ */
+export interface JoinRequest {
+  name: string;
+}
+export interface JoinResponse {
+  playerId: string;
+}
+
+/**
+ * `POST /api/bingo/rooms/{code}/action`. Answers the new `RoomView` for the
+ * asker.
+ *
+ * - `start` (host): deal a card to every player and begin. Also starts a new
+ *   round from a running game: new cards, no marks, no spin.
+ * - `spin` (host, while playing): pick a colour at random.
+ * - `mark` (a player, while playing): mark square `cell` (0 to 24). Allowed
+ *   when the square has the colour of the current spin, is not marked yet, and
+ *   the player has not marked for this spin. Players judge their own answers.
+ *
+ * 403 when the asker may not do it, 409 when the rules forbid it.
+ */
+export type Action =
+  | { type: "start" }
+  | { type: "spin" }
+  | { type: "mark"; player: string; cell: number };
+
+export interface ApiError {
+  error: string;
+}
