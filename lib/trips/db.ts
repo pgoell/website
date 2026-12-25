@@ -4,6 +4,7 @@
  */
 
 import postgres, { type Sql } from "postgres";
+import { migrate as migrateBingo } from "../bingo/schema";
 import { migrate } from "./schema";
 import { type ShownCard, shownCard, shownTrip } from "./shown";
 import { listTrips, loadTrip, type TripHead } from "./store";
@@ -24,7 +25,7 @@ export function db(): Promise<Sql> {
       idle_timeout: 60,
       onnotice: () => {},
     });
-    ready = migrate(sql).then(
+    ready = Promise.all([migrate(sql), migrateBingo(sql)]).then(
       () => sql,
       (err) => {
         ready = undefined;

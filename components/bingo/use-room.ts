@@ -1,0 +1,194 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BingoApiError,
+  getRoom,
+  joinRoom,
+  loadPlayerId,
+  savePlayerId,
+  savePlayerName,
+  sendAction,
+} from "@/lib/bingo/client";
+import type { Action, RoomView } from "@/lib/bingo/types";
+
+const POLL_MS = 1500;
+
+export interface UseRoomResult {
+  room: RoomView | null;
+  loading: boolean;
+  notFound: boolean;
+  error: string | null;
+  busy: boolean;
+  join: (name: string) => Promise<boolean>;
+  start: () => Promise<void>;
+  spin: () => Promise<void>;
+  mark: (cell: number) => Promise<void>;
+}
+
+function toMessage(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  return "Request failed";
+}
+
+export function useRoom(code: string): UseRoomResult {
+  const upperCode = code.toUpperCase();
+  const [room, setRoom] = useState<RoomView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const playerIdRef = useRef<string | null>(null);
+  const seqRef = useRef(0);
+  const pollErrorRef = useRef(false);
+  const stoppedRef = useRef(false);
+
+  const fetchLatest = useCallback(
+    async (signal?: AbortSignal) => {
+      const seq = ++seqRef.current;
+      try {
+        const next = await getRoom(upperCode, playerIdRef.current, signal);
+        if (seq < seqRef.current) return;
+        setRoom(next);
+        setNotFound(false);
+        if (pollErrorRef.current) {
+          pollErrorRef.current = false;
+          setError(null);
+        }
+      } catch (err) {
+        if (signal?.aborted || seq < seqRef.current) return;
+        if (err instanceof BingoApiError && err.status === 404) {
+          stoppedRef.current = true;
+          setRoom(null);
+          setNotFound(true);
+          setError(null);
+        } else {
+          pollErrorRef.current = true;
+          setError(toMessage(err));
+        }
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [upperCode],
+  );
+
+  useEffect(() => {
+    playerIdRef.current = loadPlayerId(upperCode);
+    stoppedRef.current = false;
+    setRoom(null);
+    setLoading(true);
+    setNotFound(false);
+    setError(null);
+
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let controller: AbortController | null = null;
+
+    const poll = () => {
+      if (stoppedRef.current || document.hidden) return;
+      controller?.abort();
+      controller = new AbortController();
+      void fetchLatest(controller.signal);
+    };
+
+    const startPolling = () => {
+      if (timer !== null || stoppedRef.current || document.hidden) return;
+      timer = setInterval(poll, POLL_MS);
+    };
+
+    const stopPolling = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+      controller?.abort();
+      controller = null;
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopPolling();
+      } else {
+        poll();
+        startPolling();
+      }
+    };
+
+    poll();
+    startPolling();
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [upperCode, fetchLatest]);
+
+  const join = useCallback(
+    async (name: string): Promise<boolean> => {
+      const trimmed = name.trim();
+      if (!trimmed) return false;
+      setBusy(true);
+      setError(null);
+      pollErrorRef.current = false;
+      try {
+        const { playerId } = await joinRoom(upperCode, trimmed);
+        savePlayerId(upperCode, playerId);
+        savePlayerName(trimmed);
+        playerIdRef.current = playerId;
+        await fetchLatest();
+        return true;
+      } catch (err) {
+        if (err instanceof BingoApiError && err.status === 404) {
+          stoppedRef.current = true;
+          setNotFound(true);
+          setRoom(null);
+        } else {
+          setError(toMessage(err));
+        }
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [upperCode, fetchLatest],
+  );
+
+  const act = useCallback(
+    async (action: Action) => {
+      setBusy(true);
+      setError(null);
+      pollErrorRef.current = false;
+      const seq = ++seqRef.current;
+      try {
+        const next = await sendAction(upperCode, action, playerIdRef.current);
+        if (seq < seqRef.current) return;
+        setRoom(next);
+      } catch (err) {
+        if (err instanceof BingoApiError && err.status === 404) {
+          stoppedRef.current = true;
+          setNotFound(true);
+          setRoom(null);
+        } else {
+          setError(toMessage(err));
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [upperCode],
+  );
+
+  const start = useCallback(() => act({ type: "start" }), [act]);
+  const spin = useCallback(() => act({ type: "spin" }), [act]);
+  const mark = useCallback(
+    async (cell: number) => {
+      const player = playerIdRef.current;
+      if (player) await act({ type: "mark", player, cell });
+    },
+    [act],
+  );
+
+  return { room, loading, notFound, error, busy, join, start, spin, mark };
+}

@@ -1,164 +1,91 @@
 "use client";
 
-import { Shuffle, X } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import {
+  CATEGORY,
+  type Card,
+  type Color,
+  type Marks,
+  SIZE,
+} from "@/lib/bingo/types";
 import { cn } from "@/lib/utils";
-
-const BINGO_COLORS = [
-  "bg-sky-300",
-  "bg-pink-300",
-  "bg-purple-300",
-  "bg-green-300",
-  "bg-yellow-300",
-];
-
-type Cell = {
-  id: string;
-  text: string;
-  color: string;
-  marked: boolean;
-};
-
-function buildColorPool(): string[] {
-  const pool: string[] = [];
-  for (const color of BINGO_COLORS) {
-    for (let i = 0; i < 5; i++) {
-      pool.push(color);
-    }
-  }
-  return pool;
-}
-
-function generateGrid(size: number): Cell[][] {
-  const colors = shuffleArray(buildColorPool());
-  const grid: Cell[][] = [];
-  for (let row = 0; row < size; row++) {
-    const rowCells: Cell[] = [];
-    for (let col = 0; col < size; col++) {
-      const index = row * size + col;
-      rowCells.push({
-        id: `${row}-${col}-${Math.random().toString(36).slice(2, 8)}`,
-        text: "",
-        color: colors[index] ?? (BINGO_COLORS[0] as string),
-        marked: false,
-      });
-    }
-    grid.push(rowCells);
-  }
-  return grid;
-}
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const shuffled = [...arr];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const temp = shuffled[i] as T;
-    shuffled[i] = shuffled[j] as T;
-    shuffled[j] = temp;
-  }
-  return shuffled;
-}
+import { COLOR_CLASS } from "./colors";
 
 interface BingoCardProps {
-  locale: string;
-  title?: string;
+  card: Card;
+  marks: Marks;
+  activeColor: Color | null;
+  canMark: boolean;
+  disabled?: boolean;
+  onMark: (cell: number) => void;
 }
 
-export function BingoCard({ locale, title }: BingoCardProps) {
-  const isDE = locale === "de";
-  const size = 5;
-  const [grid, setGrid] = useState<Cell[][]>(() => generateGrid(size));
-  const [guess, setGuess] = useState("");
+export function BingoCard({
+  card,
+  marks,
+  activeColor,
+  canMark,
+  disabled = false,
+  onMark,
+}: BingoCardProps) {
+  const t = useTranslations("games.bingo");
 
-  const handleShuffle = () => {
-    setGrid(generateGrid(size));
-    setGuess("");
-  };
-
-  const handleCellClick = (row: number, col: number) => {
-    setGrid((prev) => {
-      if (!prev) return prev;
-      const next = prev.map((r) => r.map((c) => ({ ...c })));
-      const cell = next[row]?.[col];
-      if (cell) cell.marked = !cell.marked;
-      return next;
-    });
-  };
-
-  const handleReset = () => {
-    setGrid(generateGrid(size));
-    setGuess("");
-  };
+  const hint = !activeColor
+    ? t("room.cardHintWait")
+    : canMark
+      ? t("room.cardHintCanMark")
+      : t("room.cardHintMarked");
 
   return (
-    <div className="w-full max-w-2xl space-y-4">
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={guess}
-          onChange={(e) => setGuess(e.target.value)}
-          placeholder={isDE ? "Tipp eingeben…" : "Enter your guess…"}
-          className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-        <Button
-          variant="outline"
-          onClick={() => setGuess("")}
-          disabled={!guess}
-        >
-          <X className="size-4" />
-          {isDE ? "Leeren" : "Clear"}
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <Button variant="outline" onClick={handleShuffle}>
-          <Shuffle className="size-4" />
-          {isDE ? "Mischen" : "Shuffle"}
-        </Button>
-        <Button variant="outline" onClick={handleReset}>
-          <X className="size-4" />
-          {isDE ? "Zurücksetzen" : "Reset"}
-        </Button>
-      </div>
-
-      <div className="rounded-2xl bg-card p-4 shadow-lg border border-border">
-        {title && (
-          <h2 className="mb-3 text-center font-bold text-lg text-card-foreground tracking-wide">
-            {title}
-          </h2>
-        )}
+    <div className="w-full max-w-sm space-y-2.5">
+      <div className="rounded-xl border border-border bg-card p-2.5 sm:p-3 shadow-md">
         <div
           className="grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}
+          style={{ gridTemplateColumns: `repeat(${SIZE}, minmax(0, 1fr))` }}
         >
-          {grid.map((row, rowIdx) =>
-            row.map((cell, colIdx) => (
+          {card.map((color, index) => {
+            const marked = Boolean(marks[index]);
+            const pressable =
+              canMark && !disabled && !marked && activeColor === color;
+            const categoryName = t(`categories.${CATEGORY[color]}`);
+
+            return (
               <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed 5x5 grid positions
+                key={index}
                 type="button"
-                key={cell.id}
+                disabled={!pressable}
+                aria-pressed={marked}
+                aria-label={
+                  marked
+                    ? t("room.squareLabel", { category: categoryName })
+                    : t("room.squareUnmarkedLabel", { category: categoryName })
+                }
+                onClick={() => onMark(index)}
                 className={cn(
-                  "relative aspect-square rounded-lg flex items-center justify-center p-1 cursor-pointer transition-all select-none border-none",
-                  cell.color,
-                  cell.marked && "ring-3 ring-white/80 brightness-75",
+                  "relative aspect-square rounded-md flex items-center justify-center border border-zinc-900/15 select-none transition-all",
+                  COLOR_CLASS[color],
+                  pressable &&
+                    "cursor-pointer animate-pulse motion-reduce:animate-none ring-2 ring-foreground/85 ring-offset-2 ring-offset-card hover:scale-[1.03] active:scale-95",
+                  !pressable && "cursor-default",
+                  marked && "brightness-90",
+                  !pressable && !marked && activeColor && "opacity-65",
                 )}
-                onClick={() => handleCellClick(rowIdx, colIdx)}
               >
-                {cell.marked && (
-                  <X className="absolute size-[60%] text-white/90 stroke-[3]" />
+                {marked && (
+                  <X
+                    aria-hidden="true"
+                    className="size-[62%] text-zinc-950/85 stroke-[3.25]"
+                  />
                 )}
-                <span className="text-center text-[10px] font-semibold leading-tight text-gray-900 sm:text-xs">
-                  {cell.text}
-                </span>
               </button>
-            )),
-          )}
+            );
+          })}
         </div>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground">
-        {isDE ? "Klicken zum Markieren" : "Click to mark"}
-      </p>
+      <p className="text-center text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }
