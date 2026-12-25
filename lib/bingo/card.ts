@@ -9,6 +9,8 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   COLORS,
+  GENRES,
+  type Genre,
   type Marks,
   NAME_MAX,
   SIZE,
@@ -76,7 +78,18 @@ export function mayMark(
 export function parseAction(body: unknown): Action | null {
   if (typeof body !== "object" || body === null) return null;
   const b = body as Record<string, unknown>;
-  if (b.type === "start" || b.type === "spin") return { type: b.type };
+  if (b.type === "start" || b.type === "reveal") return { type: b.type };
+  if (b.type === "spin")
+    return typeof b.device === "string" && b.device
+      ? { type: "spin", device: b.device }
+      : { type: "spin" };
+  if (
+    b.type === "genres" &&
+    Array.isArray(b.genres) &&
+    b.genres.length > 0 &&
+    b.genres.every((g) => GENRES.includes(g))
+  )
+    return { type: "genres", genres: [...new Set(b.genres as Genre[])] };
   if (
     b.type === "mark" &&
     typeof b.player === "string" &&

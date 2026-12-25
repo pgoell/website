@@ -307,6 +307,45 @@
   color: var(--ink);
 }
 
+/* ---------- genres, the player, the answer ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  padding: 9px 12px;
+  border: 1px solid var(--faint);
+  background: none;
+  color: var(--dim);
+  font: 500 11px / 1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+button.chip {
+  cursor: pointer;
+}
+.chip[data-on] {
+  border-color: var(--af);
+  color: var(--ink);
+}
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--af);
+  text-align: center;
+}
+.answer strong {
+  font: 600 30px / 1.05 var(--hud);
+  letter-spacing: 0.02em;
+}
+.answer b {
+  color: var(--af);
+  font-weight: 500;
+}
+
 /* ---------- the card ---------- */
 .card {
   display: grid;

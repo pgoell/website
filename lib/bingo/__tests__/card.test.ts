@@ -87,8 +87,22 @@ describe("parseAction", () => {
     });
   });
 
+  it("reads a spin with a player, a reveal and the genres", () => {
+    expect(parseAction({ type: "spin", device: "abc" })).toEqual({
+      type: "spin",
+      device: "abc",
+    });
+    expect(parseAction({ type: "reveal" })).toEqual({ type: "reveal" });
+    expect(parseAction({ type: "genres", genres: ["pop", "pop"] })).toEqual({
+      type: "genres",
+      genres: ["pop"],
+    });
+  });
+
   it("refuses anything else", () => {
     for (const body of [
+      { type: "genres", genres: [] },
+      { type: "genres", genres: ["polka"] },
       null,
       "start",
       { type: "end" },

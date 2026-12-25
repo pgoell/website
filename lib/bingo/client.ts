@@ -6,6 +6,7 @@ import {
   type JoinResponse,
   NAME_MAX,
   type RoomView,
+  type TokenResponse,
 } from "./types";
 
 const PLAYER_KEY_PREFIX = "bingo.player.";
@@ -103,6 +104,14 @@ export async function sendAction(
     },
   );
   return readJson<RoomView>(res);
+}
+
+export async function spotifyToken(code: string): Promise<string> {
+  const res = await fetch(
+    `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}/spotify`,
+    { cache: "no-store" },
+  );
+  return (await readJson<TokenResponse>(res)).token;
 }
 
 function isNonEmptyString(value: unknown): value is string {

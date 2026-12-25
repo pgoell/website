@@ -388,7 +388,8 @@
         "full": "Dieser Raum ist voll.",
         "noRoom": "Mit diesem Code gibt es keinen Raum.",
         "refused": "Dafür ist es zu spät.",
-        "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+        "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+        "player": "Der Song ist nicht gestartet. Lös auf und dreh noch einmal."
       },
       "home": {
         "joinTitle": "Mitspielen",
@@ -429,7 +430,30 @@
         "cardCanMark": "Richtig gelegen? Kreuz eins der leuchtenden Felder an.",
         "cardMarked": "Angekreuzt. Warte auf den nächsten Dreh.",
         "cardWait": "Deine Karte. Warte auf den Dreh.",
-        "squareMarked": "{category}, angekreuzt"
+        "squareMarked": "{category}, angekreuzt",
+        "genres": "Genres",
+        "music": "Musik",
+        "connect": "Songs hier abspielen",
+        "playerReady": "Dieses Gerät spielt die Songs",
+        "pause": "Pause",
+        "resume": "Weiter",
+        "player": {
+          "connecting": "Verbinde mit Spotify…",
+          "error": "Spotify hat sich nicht verbunden. Vielleicht fehlt der Anmeldung die Erlaubnis zum Abspielen."
+        },
+        "reveal": "Auflösen",
+        "listening": "Hör zu. Der Host löst auf, wenn alle geraten haben.",
+        "cardListen": "Hör zu und rate. Angekreuzt wird, wenn der Song aufgelöst ist."
+      },
+      "genres": {
+        "pop": "Pop",
+        "rock": "Rock",
+        "hiphop": "Hip-Hop",
+        "dance": "Dance",
+        "soul": "Soul & Disco",
+        "deutsch": "Deutsch",
+        "indie": "Indie",
+        "oldies": "Oldies"
       }
     }
   },

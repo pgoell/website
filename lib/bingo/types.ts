@@ -32,6 +32,27 @@ export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const NAME_MAX = 20;
 export const PLAYERS_MAX = 20;
 
+/** The genres of the song list (`songs.json`). */
+export const GENRES = [
+  "pop",
+  "rock",
+  "hiphop",
+  "dance",
+  "soul",
+  "deutsch",
+  "indie",
+  "oldies",
+] as const;
+export type Genre = (typeof GENRES)[number];
+
+/** A song of the list, as shown once the host reveals it. */
+export interface Song {
+  title: string;
+  artist: string;
+  /** The year it first came out. */
+  year: number;
+}
+
 export type Phase = "lobby" | "playing";
 
 /** The spin everyone sees. `n` counts up, so a new spin is a new `n`. */
@@ -55,7 +76,10 @@ export interface PlayerView {
 export interface MyCard {
   card: Card;
   marks: Marks;
-  /** False once they marked a square for the current spin. */
+  /**
+   * False before a spin, while its song is still hidden, and once they marked
+   * a square for it.
+   */
   canMark: boolean;
 }
 
@@ -71,6 +95,13 @@ export interface RoomView {
   host: boolean;
   players: PlayerView[];
   spin: Spin | null;
+  /**
+   * The song of this spin: "hidden" while it plays and nobody may know it,
+   * the song once the host reveals it, null when the spin came without music.
+   */
+  song: Song | "hidden" | null;
+  /** The genres the host plays from. */
+  genres: Genre[];
   me: MyCard | null;
 }
 
@@ -101,18 +132,35 @@ export interface JoinResponse {
  *
  * - `start` (host): deal a card to every player and begin. Also starts a new
  *   round from a running game: new cards, no marks, no spin.
- * - `spin` (host, while playing): pick a colour at random.
+ * - `genres` (host): the genres to play from, at least one.
+ * - `spin` (host, while playing): pick a colour at random. With `device`, the
+ *   id of the Spotify player in the host's browser, also pick a song of the
+ *   chosen genres that has not played in this room and start it there. 502
+ *   when Spotify does not start it; the spin stands.
+ * - `reveal` (host): show everyone the song of this spin.
  * - `mark` (a player, while playing): mark square `cell` (0 to 24). Allowed
- *   when the square has the colour of the current spin, is not marked yet, and
- *   the player has not marked for this spin. Players judge their own answers.
+ *   when the square has the colour of the current spin, is not marked yet, the
+ *   player has not marked for this spin, and its song, if any, is revealed.
+ *   Players judge their own answers.
  *
  * 403 when the asker may not do it, 409 when the rules forbid it.
  */
 export type Action =
   | { type: "start" }
-  | { type: "spin" }
+  | { type: "genres"; genres: Genre[] }
+  | { type: "spin"; device?: string }
+  | { type: "reveal" }
   | { type: "mark"; player: string; cell: number };
 
 export interface ApiError {
   error: string;
+}
+
+/**
+ * `GET /api/bingo/rooms/{code}/spotify`: a Spotify access token for the
+ * player in the host's browser. The host of this room only (403 otherwise);
+ * 503 without Spotify keys.
+ */
+export interface TokenResponse {
+  token: string;
 }

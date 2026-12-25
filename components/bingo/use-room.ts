@@ -10,12 +10,12 @@ import {
   savePlayerName,
   sendAction,
 } from "@/lib/bingo/client";
-import type { Action, RoomView } from "@/lib/bingo/types";
+import type { Action, Genre, RoomView } from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
 
 /** Keys of `games.bingo.errors`. */
-export type RoomError = "full" | "refused" | "failed";
+export type RoomError = "full" | "refused" | "player" | "failed";
 
 export interface UseRoomResult {
   room: RoomView | null;
@@ -25,14 +25,16 @@ export interface UseRoomResult {
   busy: boolean;
   join: (name: string) => Promise<boolean>;
   start: () => Promise<void>;
-  spin: () => Promise<void>;
+  /** With the id of the host's Spotify player, the spin also plays a song. */
+  spin: (device?: string | null) => Promise<void>;
+  reveal: () => Promise<void>;
+  setGenres: (genres: Genre[]) => Promise<void>;
   mark: (cell: number) => Promise<void>;
 }
 
 function toError(err: unknown): RoomError {
-  return err instanceof BingoApiError && err.status === 409
-    ? "refused"
-    : "failed";
+  const status = err instanceof BingoApiError ? err.status : 0;
+  return status === 409 ? "refused" : status === 502 ? "player" : "failed";
 }
 
 export function useRoom(code: string): UseRoomResult {
@@ -185,7 +187,16 @@ export function useRoom(code: string): UseRoomResult {
   );
 
   const start = useCallback(() => act({ type: "start" }), [act]);
-  const spin = useCallback(() => act({ type: "spin" }), [act]);
+  const spin = useCallback(
+    (device?: string | null) =>
+      act(device ? { type: "spin", device } : { type: "spin" }),
+    [act],
+  );
+  const reveal = useCallback(() => act({ type: "reveal" }), [act]);
+  const setGenres = useCallback(
+    (genres: Genre[]) => act({ type: "genres", genres }),
+    [act],
+  );
   const mark = useCallback(
     async (cell: number) => {
       const player = playerIdRef.current;
@@ -194,5 +205,17 @@ export function useRoom(code: string): UseRoomResult {
     [act],
   );
 
-  return { room, loading, notFound, error, busy, join, start, spin, mark };
+  return {
+    room,
+    loading,
+    notFound,
+    error,
+    busy,
+    join,
+    start,
+    spin,
+    reveal,
+    setGenres,
+    mark,
+  };
 }

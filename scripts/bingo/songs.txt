@@ -1,0 +1,284 @@
+# The song list for song bingo: genre|year|artist|title, one song a line.
+# The year is the year the song first came out, not the year of a remaster.
+# After a change: bun scripts/bingo/songs.ts (needs the SPOTIFY_ keys), which
+# finds each song on Spotify and writes lib/bingo/songs.json.
+pop|1984|Madonna|Like a Virgin
+pop|1987|Whitney Houston|I Wanna Dance with Somebody (Who Loves Me)
+pop|1984|Wham!|Wake Me Up Before You Go-Go
+pop|1985|a-ha|Take On Me
+pop|1983|Cyndi Lauper|Girls Just Want to Have Fun
+pop|1987|Rick Astley|Never Gonna Give You Up
+pop|1998|Britney Spears|...Baby One More Time
+pop|1999|Backstreet Boys|I Want It That Way
+pop|1996|Spice Girls|Wannabe
+pop|1998|Cher|Believe
+pop|2003|Beyoncé|Crazy in Love
+pop|2006|Nelly Furtado|Maneater
+pop|2008|Lady Gaga|Poker Face
+pop|2008|Katy Perry|Hot N Cold
+pop|2010|Adele|Rolling in the Deep
+pop|2011|Carly Rae Jepsen|Call Me Maybe
+pop|2013|Pharrell Williams|Happy
+pop|2014|Taylor Swift|Shake It Off
+pop|2014|Mark Ronson|Uptown Funk
+pop|2017|Ed Sheeran|Shape of You
+pop|2019|The Weeknd|Blinding Lights
+pop|2019|Dua Lipa|Don't Start Now
+pop|2022|Harry Styles|As It Was
+pop|2023|Miley Cyrus|Flowers
+pop|2001|Shakira|Whenever, Wherever
+pop|2001|Kylie Minogue|Can't Get You Out of My Head
+pop|2004|Gwen Stefani|Hollaback Girl
+pop|1976|ABBA|Dancing Queen
+pop|1980|ABBA|Super Trouper
+pop|1992|Whitney Houston|I Will Always Love You
+pop|2012|Rihanna|Diamonds
+pop|2007|Rihanna|Umbrella
+pop|2024|Sabrina Carpenter|Espresso
+rock|1975|Queen|Bohemian Rhapsody
+rock|1977|Queen|We Will Rock You
+rock|1979|AC/DC|Highway to Hell
+rock|1980|AC/DC|Back in Black
+rock|1987|Guns N' Roses|Sweet Child O' Mine
+rock|1986|Bon Jovi|Livin' on a Prayer
+rock|1986|Europe|The Final Countdown
+rock|1981|Journey|Don't Stop Believin'
+rock|1982|Survivor|Eye of the Tiger
+rock|1984|Bruce Springsteen|Born in the U.S.A.
+rock|1991|Nirvana|Smells Like Teen Spirit
+rock|1991|Metallica|Enter Sandman
+rock|1999|Red Hot Chili Peppers|Californication
+rock|1995|Oasis|Wonderwall
+rock|1994|Green Day|Basket Case
+rock|2004|Green Day|American Idiot
+rock|1997|The Verve|Bitter Sweet Symphony
+rock|1971|Led Zeppelin|Stairway to Heaven
+rock|1972|Deep Purple|Smoke on the Water
+rock|1965|The Rolling Stones|(I Can't Get No) Satisfaction
+rock|1968|The Beatles|Hey Jude
+rock|1967|The Doors|Light My Fire
+rock|1976|Eagles|Hotel California
+rock|1977|Fleetwood Mac|Dreams
+rock|1979|Pink Floyd|Another Brick in the Wall, Pt. 2
+rock|1978|Dire Straits|Sultans of Swing
+rock|1983|The Police|Every Breath You Take
+rock|1987|U2|With or Without You
+rock|2000|Linkin Park|In the End
+rock|2003|The White Stripes|Seven Nation Army
+rock|2003|Evanescence|Bring Me to Life
+rock|2001|Nickelback|How You Remind Me
+rock|1999|blink-182|All the Small Things
+rock|1997|Foo Fighters|Everlong
+rock|1970|Black Sabbath|Paranoid
+hiphop|1979|The Sugarhill Gang|Rapper's Delight
+hiphop|1986|Run-D.M.C.|Walk This Way
+hiphop|1990|MC Hammer|U Can't Touch This
+hiphop|1990|Vanilla Ice|Ice Ice Baby
+hiphop|1992|Dr. Dre|Nuthin' But A "G" Thang
+hiphop|1992|House of Pain|Jump Around
+hiphop|1993|Snoop Dogg|Gin and Juice
+hiphop|1994|The Notorious B.I.G.|Juicy
+hiphop|1995|Coolio|Gangsta's Paradise
+hiphop|1995|2Pac|California Love
+hiphop|1996|Fugees|Killing Me Softly With His Song
+hiphop|1997|The Notorious B.I.G.|Mo Money Mo Problems
+hiphop|1997|Will Smith|Gettin' Jiggy Wit It
+hiphop|1999|Eminem|My Name Is
+hiphop|2000|Eminem|The Real Slim Shady
+hiphop|2002|Eminem|Lose Yourself
+hiphop|2000|OutKast|Ms. Jackson
+hiphop|2003|OutKast|Hey Ya!
+hiphop|2003|50 Cent|In Da Club
+hiphop|2002|Nelly|Hot in Herre
+hiphop|2001|Missy Elliott|Get Ur Freak On
+hiphop|2005|Kanye West|Gold Digger
+hiphop|2007|Kanye West|Stronger
+hiphop|2009|JAY-Z|Empire State of Mind
+hiphop|2009|Black Eyed Peas|I Gotta Feeling
+hiphop|2012|Macklemore & Ryan Lewis|Thrift Shop
+hiphop|2015|Drake|Hotline Bling
+hiphop|2017|Kendrick Lamar|HUMBLE.
+hiphop|2018|Drake|God's Plan
+hiphop|2018|Travis Scott|SICKO MODE
+hiphop|1998|Ms. Lauryn Hill|Doo Wop (That Thing)
+hiphop|2004|USHER|Yeah!
+dance|1997|Daft Punk|Around the World
+dance|2000|Daft Punk|One More Time
+dance|2013|Daft Punk|Get Lucky
+dance|1998|Stardust|Music Sounds Better With You
+dance|1993|Culture Beat|Mr. Vain
+dance|1990|SNAP!|The Power
+dance|1989|Technotronic|Pump Up the Jam
+dance|1999|Darude|Sandstorm
+dance|1998|Fatboy Slim|The Rockafeller Skank
+dance|1996|The Prodigy|Firestarter
+dance|2002|Benny Benassi|Satisfaction
+dance|2004|Eric Prydz|Call on Me
+dance|2005|Bob Sinclar|Love Generation
+dance|2009|David Guetta|When Love Takes Over
+dance|2011|Avicii|Levels
+dance|2013|Avicii|Wake Me Up
+dance|2010|Swedish House Mafia|One
+dance|2012|Swedish House Mafia|Don't You Worry Child
+dance|2011|Calvin Harris|Feel So Close
+dance|2011|LMFAO|Party Rock Anthem
+dance|2015|Major Lazer|Lean On
+dance|2015|Robin Schulz|Sugar
+dance|2016|The Chainsmokers|Closer
+dance|2018|Calvin Harris|One Kiss
+dance|2010|Yolanda Be Cool|We No Speak Americano
+dance|2000|Modjo|Lady (Hear Me Tonight)
+dance|2007|Justice|D.A.N.C.E.
+dance|2019|MEDUZA|Piece Of Your Heart
+dance|2022|David Guetta|I'm Good (Blue)
+soul|1977|Bee Gees|Stayin' Alive
+soul|1978|Gloria Gaynor|I Will Survive
+soul|1978|Earth, Wind & Fire|September
+soul|1979|Michael Jackson|Don't Stop 'Til You Get Enough
+soul|1982|Michael Jackson|Billie Jean
+soul|1978|Village People|Y.M.C.A.
+soul|1979|Sister Sledge|We Are Family
+soul|1977|Donna Summer|I Feel Love
+soul|1979|Donna Summer|Hot Stuff
+soul|1978|CHIC|Le Freak
+soul|1979|CHIC|Good Times
+soul|1976|Wild Cherry|Play That Funky Music
+soul|1972|Stevie Wonder|Superstition
+soul|1976|Stevie Wonder|Sir Duke
+soul|1967|Aretha Franklin|Respect
+soul|1965|James Brown|I Got You (I Feel Good)
+soul|1964|The Supremes|Baby Love
+soul|1971|Marvin Gaye|What's Going On
+soul|1968|Marvin Gaye|I Heard It Through the Grapevine
+soul|1971|Bill Withers|Ain't No Sunshine
+soul|1977|Bill Withers|Lovely Day
+soul|1980|Kool & The Gang|Celebration
+soul|1981|Kool & The Gang|Get Down On It
+soul|1978|Boney M.|Rasputin
+soul|1976|Boney M.|Daddy Cool
+soul|1982|Marvin Gaye|Sexual Healing
+soul|1984|Chaka Khan|I Feel for You
+soul|1979|Anita Ward|Ring My Bell
+soul|1976|Candi Staton|Young Hearts Run Free
+soul|1974|Carl Douglas|Kung Fu Fighting
+soul|1975|KC & The Sunshine Band|That's the Way (I Like It)
+soul|1961|Ben E. King|Stand by Me
+soul|1966|Four Tops|Reach Out I'll Be There
+soul|1969|The Jackson 5|I Want You Back
+soul|1983|Lionel Richie|All Night Long (All Night)
+deutsch|1983|Nena|99 Luftballons
+deutsch|1981|Falco|Der Kommissar
+deutsch|1985|Falco|Rock Me Amadeus
+deutsch|1982|Peter Schilling|Major Tom (Völlig losgelöst)
+deutsch|1982|Spliff|Carbonara
+deutsch|1984|Herbert Grönemeyer|Männer
+deutsch|1984|Herbert Grönemeyer|Bochum
+deutsch|2002|Herbert Grönemeyer|Mensch
+deutsch|1988|Die Ärzte|Westerland
+deutsch|1993|Die Ärzte|Schrei nach Liebe
+deutsch|1998|Die Ärzte|Männer sind Schweine
+deutsch|1996|Die Toten Hosen|Zehn kleine Jägermeister
+deutsch|2012|Die Toten Hosen|Tage wie diese
+deutsch|1992|Die Fantastischen Vier|Die da!?!
+deutsch|1999|Die Fantastischen Vier|MfG
+deutsch|1995|Fettes Brot|Nordisch by Nature
+deutsch|2001|Fettes Brot|Schwule Mädchen
+deutsch|1997|Tic Tac Toe|Warum?
+deutsch|1997|Rammstein|Du hast
+deutsch|1999|Echt|Du trägst keine Liebe in dir
+deutsch|2004|Juli|Perfekte Welle
+deutsch|2005|Tokio Hotel|Durch den Monsun
+deutsch|2004|Silbermond|Symphonie
+deutsch|2008|Peter Fox|Haus am See
+deutsch|2008|Peter Fox|Alles neu
+deutsch|2011|Tim Bendzko|Nur noch kurz die Welt retten
+deutsch|2014|Cro|Traum
+deutsch|2013|Helene Fischer|Atemlos durch die Nacht
+deutsch|2014|Andreas Bourani|Auf uns
+deutsch|2010|Unheilig|Geboren um zu leben
+deutsch|2007|Culcha Candela|Hamma!
+deutsch|2006|Sportfreunde Stiller|'54, '74, '90, 2006
+deutsch|2014|Mark Forster|Au revoir
+deutsch|2016|Mark Forster|Chöre
+deutsch|2012|Marteria|Lila Wolken
+deutsch|1974|Udo Jürgens|Griechischer Wein
+deutsch|1994|Lucilectric|Mädchen
+deutsch|1990|Matthias Reim|Verdammt, ich lieb' Dich
+deutsch|2019|Apache 207|Roller
+deutsch|2023|Udo Lindenberg|Komet
+deutsch|2022|Peter Fox|Zukunft Pink
+indie|2008|The Killers|Human
+indie|2004|Franz Ferdinand|Take Me Out
+indie|2005|Arctic Monkeys|I Bet You Look Good on the Dancefloor
+indie|2013|Arctic Monkeys|Do I Wanna Know?
+indie|2001|The Strokes|Last Nite
+indie|2008|Kings of Leon|Sex on Fire
+indie|2008|Coldplay|Viva La Vida
+indie|2000|Coldplay|Yellow
+indie|2002|Coldplay|Clocks
+indie|1992|Radiohead|Creep
+indie|1997|Radiohead|Karma Police
+indie|1997|Blur|Song 2
+indie|1994|Blur|Girls & Boys
+indie|1994|The Cranberries|Zombie
+indie|1988|Pixies|Where Is My Mind?
+indie|1986|The Smiths|There Is a Light That Never Goes Out
+indie|1980|Joy Division|Love Will Tear Us Apart
+indie|1983|New Order|Blue Monday
+indie|1987|The Cure|Just Like Heaven
+indie|1992|The Cure|Friday I'm in Love
+indie|1991|R.E.M.|Losing My Religion
+indie|1996|The Cardigans|Lovefool
+indie|2006|Gnarls Barkley|Crazy
+indie|2010|Foster The People|Pumped Up Kicks
+indie|2011|Gotye|Somebody That I Used to Know
+indie|2012|Imagine Dragons|Radioactive
+indie|2012|The Lumineers|Ho Hey
+indie|2008|Florence + The Machine|Dog Days Are Over
+indie|2015|Tame Impala|The Less I Know the Better
+indie|2012|alt-J|Breezeblocks
+indie|2010|Two Door Cinema Club|What You Know
+indie|2006|The Kooks|Naive
+indie|2009|Mando Diao|Dance With Somebody
+indie|2004|Modest Mouse|Float On
+indie|2009|Phoenix|Lisztomania
+indie|1995|Pulp|Common People
+indie|1998|Placebo|Pure Morning
+oldies|1956|Elvis Presley|Hound Dog
+oldies|1957|Elvis Presley|Jailhouse Rock
+oldies|1958|Chuck Berry|Johnny B. Goode
+oldies|1955|Little Richard|Tutti Frutti
+oldies|1957|Jerry Lee Lewis|Great Balls of Fire
+oldies|1954|Bill Haley & His Comets|Rock Around the Clock
+oldies|1963|The Beatles|She Loves You
+oldies|1964|The Beatles|A Hard Day's Night
+oldies|1965|The Beatles|Yesterday
+oldies|1970|The Beatles|Let It Be
+oldies|1964|The Animals|The House of the Rising Sun
+oldies|1966|The Beach Boys|Good Vibrations
+oldies|1963|The Beach Boys|Surfin' U.S.A.
+oldies|1965|Bob Dylan|Like a Rolling Stone
+oldies|1965|The Mamas & The Papas|California Dreamin'
+oldies|1966|Frank Sinatra|Strangers in the Night
+oldies|1967|Louis Armstrong|What a Wonderful World
+oldies|1966|The Monkees|I'm a Believer
+oldies|1969|Creedence Clearwater Revival|Bad Moon Rising
+oldies|1969|Creedence Clearwater Revival|Proud Mary
+oldies|1969|Elvis Presley|Suspicious Minds
+oldies|1968|Simon & Garfunkel|Mrs. Robinson
+oldies|1970|Simon & Garfunkel|Bridge Over Troubled Water
+oldies|1969|David Bowie|Space Oddity
+oldies|1971|John Lennon|Imagine
+oldies|1972|Elton John|Rocket Man
+oldies|1971|Don McLean|American Pie
+oldies|1974|ABBA|Waterloo
+oldies|1967|Procol Harum|A Whiter Shade of Pale
+oldies|1966|The Troggs|Wild Thing
+oldies|1965|Tom Jones|It's Not Unusual
+oldies|1968|Tom Jones|Delilah
+oldies|1960|Chubby Checker|The Twist
+oldies|1961|Dion|Runaround Sue
+oldies|1958|Ritchie Valens|La Bamba
+oldies|1968|Steppenwolf|Born to Be Wild
+oldies|1967|Van Morrison|Brown Eyed Girl
+oldies|1969|Neil Diamond|Sweet Caroline

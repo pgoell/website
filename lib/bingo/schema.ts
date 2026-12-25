@@ -28,6 +28,16 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX ON bingo.player (room_code);
   `,
+  `
+  ALTER TABLE bingo.room
+    -- Empty means every genre.
+    ADD COLUMN genres jsonb NOT NULL DEFAULT '[]',
+    -- The Spotify track of this spin, and whether everyone may see it.
+    ADD COLUMN song_id text,
+    ADD COLUMN revealed boolean NOT NULL DEFAULT false,
+    -- Tracks this room has heard, so none comes twice.
+    ADD COLUMN played jsonb NOT NULL DEFAULT '[]';
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

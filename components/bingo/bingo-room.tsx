@@ -8,11 +8,14 @@ import {
   CATEGORY,
   COLORS,
   type Color,
+  GENRES,
+  type Genre,
   NAME_MAX,
   type PlayerView,
 } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
+import { usePlayer } from "./use-player";
 import { useRoom } from "./use-room";
 import { Wheel } from "./wheel";
 
@@ -74,10 +77,65 @@ function Key({ active }: { active: Color | null }) {
   );
 }
 
+/** The genres the songs come from. The host switches them; the rest read. */
+function Genres({
+  chosen,
+  onChange,
+}: {
+  chosen: Genre[];
+  onChange?: (genres: Genre[]) => void;
+}) {
+  const t = useTranslations("games.bingo");
+  return (
+    <div className={s.field}>
+      <span className={s.label}>{t("room.genres")}</span>
+      <div className={s.chips}>
+        {(onChange ? GENRES : chosen).map((genre) => {
+          const on = chosen.includes(genre);
+          return onChange ? (
+            <button
+              key={genre}
+              type="button"
+              className={s.chip}
+              data-on={on || undefined}
+              aria-pressed={on}
+              // The last genre stays: a room plays from at least one.
+              disabled={on && chosen.length === 1}
+              onClick={() =>
+                onChange(
+                  on ? chosen.filter((g) => g !== genre) : [...chosen, genre],
+                )
+              }
+            >
+              {t(`genres.${genre}`)}
+            </button>
+          ) : (
+            <span key={genre} className={s.chip} data-on>
+              {t(`genres.${genre}`)}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
-  const { room, loading, notFound, error, busy, join, start, spin, mark } =
-    useRoom(code);
+  const {
+    room,
+    loading,
+    notFound,
+    error,
+    busy,
+    join,
+    start,
+    spin,
+    reveal,
+    setGenres,
+    mark,
+  } = useRoom(code);
+  const player = usePlayer(code);
   const [name, setName] = useState("");
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -164,6 +222,10 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           </p>
         </div>
         <Players players={room.players} playing={false} />
+        <Genres
+          chosen={room.genres}
+          onChange={room.host ? setGenres : undefined}
+        />
         {problem}
         {room.host ? (
           <button
@@ -215,6 +277,17 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </strong>
           )}
         </div>
+        {active && room.song === "hidden" && (
+          <p className={s.note}>{t("room.listening")}</p>
+        )}
+        {active && room.song && room.song !== "hidden" && (
+          <p className={s.answer} aria-live="polite">
+            <strong>{room.song.title}</strong>
+            <span className={s.note}>
+              {room.song.artist} · <b>{room.song.year}</b>
+            </span>
+          </p>
+        )}
         {room.host &&
           (asking ? (
             <div className={s.field}>
@@ -241,14 +314,28 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </div>
           ) : (
             <div className={s.actions}>
-              <button
-                type="button"
-                className={s.btn}
-                onClick={spin}
-                disabled={busy || turning}
-              >
-                {t("room.spin")}
-              </button>
+              {room.song === "hidden" ? (
+                <button
+                  type="button"
+                  className={s.btn}
+                  onClick={reveal}
+                  disabled={busy || turning}
+                >
+                  {t("room.reveal")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={s.btn}
+                  onClick={() => {
+                    player.wake();
+                    void spin(player.device);
+                  }}
+                  disabled={busy || turning}
+                >
+                  {t("room.spin")}
+                </button>
+              )}
               <button
                 type="button"
                 className={s.btnQuiet}
@@ -259,6 +346,38 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </div>
           ))}
         <Key active={active} />
+        {room.host && (
+          <>
+            <div className={s.field}>
+              <span className={s.label}>{t("room.music")}</span>
+              {player.state === "off" ? (
+                <button
+                  type="button"
+                  className={s.btnQuiet}
+                  onClick={player.connect}
+                >
+                  {t("room.connect")}
+                </button>
+              ) : player.state === "ready" ? (
+                <p className={s.note}>
+                  {t("room.playerReady")} ·{" "}
+                  <button
+                    type="button"
+                    className={s.linkButton}
+                    onClick={player.toggle}
+                  >
+                    {player.paused ? t("room.resume") : t("room.pause")}
+                  </button>
+                </p>
+              ) : (
+                <p className={player.state === "error" ? s.error : s.note}>
+                  {t(`room.player.${player.state}`)}
+                </p>
+              )}
+            </div>
+            <Genres chosen={room.genres} onChange={setGenres} />
+          </>
+        )}
       </div>
 
       <div className={s.main}>
@@ -275,9 +394,11 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             <p className={s.note}>
               {!active
                 ? t("room.cardWait")
-                : room.me.canMark
-                  ? t("room.cardCanMark")
-                  : t("room.cardMarked")}
+                : room.song === "hidden"
+                  ? t("room.cardListen")
+                  : room.me.canMark
+                    ? t("room.cardCanMark")
+                    : t("room.cardMarked")}
             </p>
           </div>
         )}
