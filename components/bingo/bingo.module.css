@@ -569,7 +569,23 @@ button.chip {
   color: var(--dim);
 }
 .song {
-  grid-template-columns: 56px minmax(0, 3fr) minmax(0, 2fr) auto auto auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 48px auto;
+}
+.songs .song {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+/* Another song by the artist above: one block, the name stays faint. */
+.songs .song[data-more] {
+  border-top-color: transparent;
+}
+.songs .song[data-more] .cell:first-child:not(:focus, :hover) {
+  color: var(--faint);
+}
+.rowActions {
+  display: flex;
+  gap: 12px;
 }
 .song .linkButton {
   font: 400 12px / 1.4 var(--mono);
@@ -593,20 +609,79 @@ button.chip {
   border-color: var(--af);
 }
 .song .cell:first-child {
+  font: 600 18px / 1.2 var(--hud);
+  letter-spacing: 0.02em;
+}
+.song .cell:nth-child(3) {
   font: 500 13px / 1 var(--mono);
   color: var(--sony);
 }
+.stats {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 16px 40px;
+}
+.stats > .note {
+  grid-column: 1 / -1;
+}
+.totals {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+.totals div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.totals dt {
+  font: 500 11px / 1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.totals dd {
+  margin: 0;
+  font: 600 44px / 0.9 var(--hud);
+}
+.decades {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.decades li {
+  flex: 1;
+  max-width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font: 400 11px / 1 var(--mono);
+  color: var(--dim);
+}
+.decades i {
+  width: 100%;
+  min-height: 1px;
+  background: var(--af);
+}
 @media (max-width: 700px) {
   .song {
-    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 44px;
   }
-  .song .cell:nth-child(3) {
-    grid-column: 2;
-    color: var(--dim);
-    font-size: 13px;
+  .song .cell:first-child,
+  .rowActions,
+  .song .chips {
+    grid-column: 1 / -1;
   }
-  .song .linkButton {
-    grid-column: 3;
+  .rowActions {
+    gap: 20px;
+  }
+  .songs .song[data-more] .cell:first-child {
+    display: none;
+  }
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

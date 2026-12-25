@@ -293,10 +293,11 @@ export type LibraryAction =
 
 /**
  * `GET /api/bingo/songs/search?q=`: tracks on Spotify for the words typed,
- * each with the year of the album it sits on, as a first guess. Open to
- * anyone. A pasted link to a Spotify track finds that track, also while
- * Spotify refuses searches. 429 when people who are not signed in search too
- * often, or when Spotify has had enough of us.
+ * each with the year of the album it sits on, as a first guess. Signed-in
+ * people only (403 otherwise), because Spotify allows few searches. A pasted
+ * link to a Spotify track finds that track, for anyone and also while Spotify
+ * refuses searches. 429 when people who are not signed in look up too
+ * many, or when Spotify has had enough of us.
  */
 export type SearchResponse = (Song & { id: string })[];
 

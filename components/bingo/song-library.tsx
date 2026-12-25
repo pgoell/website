@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 import { loadPlayerName, savePlayerName } from "@/lib/bingo/client";
-import { isOtherVersion, songKey } from "@/lib/bingo/rules";
+import { byArtist, statsOf } from "@/lib/bingo/review";
+import { isOtherVersion, linkedTrack, songKey } from "@/lib/bingo/rules";
 import {
   GENRE_NAME_MAX,
   type Genre,
@@ -16,6 +17,42 @@ import s from "./bingo.module.css";
 import { PlayerBar } from "./player-bar";
 import { useLibrary } from "./use-library";
 import { usePlayer } from "./use-player";
+
+/** What a list is made of: its artists, its decades, who is on it most. */
+function Stats({ songs }: { songs: LibrarySong[] }) {
+  const t = useTranslations("games.bingo.library.stats");
+  const stats = statsOf(songs);
+  const peak = Math.max(...stats.decades.map((d) => d.songs));
+  return (
+    <div className={s.stats}>
+      <dl className={s.totals}>
+        <div>
+          <dt>{t("songs")}</dt>
+          <dd>{stats.songs}</dd>
+        </div>
+        <div>
+          <dt>{t("artists")}</dt>
+          <dd>{stats.artists}</dd>
+        </div>
+      </dl>
+      <ol className={s.decades} aria-label={t("decades")}>
+        {stats.decades.map(({ decade, songs: count }) => (
+          <li key={decade}>
+            <span>{count}</span>
+            <i style={{ height: `${(count / peak) * 64}px` }} />
+            <span>{t("decade", { decade: String(decade).slice(2) })}</span>
+          </li>
+        ))}
+      </ol>
+      {stats.most.length > 0 && (
+        <p className={s.note}>
+          {t("most")}{" "}
+          {stats.most.map((m) => `${m.artist} ${m.songs}`).join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** What the rows need to play a song: which one plays, and the tap. */
 interface Listening {
@@ -39,11 +76,14 @@ function Listen({ id, now, onListen }: Listening & { id: string }) {
 function SongRow({
   song,
   here,
+  more,
   genres,
   onChange,
   listening,
 }: {
   song: LibrarySong;
+  /** The row above is by the same artist. */
+  more: boolean;
   here: string;
   genres: Genre[];
   onChange: (action: LibraryAction) => void;
@@ -62,14 +102,12 @@ function SongRow({
       onChange({ type: "editSong", id, title, artist, year });
   };
   return (
-    <li className={s.song}>
+    <li className={s.song} data-more={more || undefined}>
       <input
         className={s.cell}
-        defaultValue={song.year}
-        inputMode="numeric"
-        maxLength={4}
-        aria-label={t("year")}
-        onBlur={(e) => keep({ year: Number(e.target.value) })}
+        defaultValue={song.artist}
+        aria-label={t("artist")}
+        onBlur={(e) => keep({ artist: e.target.value.trim() })}
       />
       <input
         className={s.cell}
@@ -79,28 +117,32 @@ function SongRow({
       />
       <input
         className={s.cell}
-        defaultValue={song.artist}
-        aria-label={t("artist")}
-        onBlur={(e) => keep({ artist: e.target.value.trim() })}
+        defaultValue={song.year}
+        inputMode="numeric"
+        maxLength={4}
+        aria-label={t("year")}
+        onBlur={(e) => keep({ year: Number(e.target.value) })}
       />
-      <Listen id={song.id} {...listening} />
-      <button
-        type="button"
-        className={s.linkButton}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {t("onLists", { count: song.genres.length })}
-      </button>
-      <button
-        type="button"
-        className={s.linkButton}
-        onClick={() =>
-          onChange({ type: "listSong", id: song.id, genre: here, on: false })
-        }
-      >
-        {t("remove")}
-      </button>
+      <span className={s.rowActions}>
+        <Listen id={song.id} {...listening} />
+        <button
+          type="button"
+          className={s.linkButton}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {t("onLists", { count: song.genres.length })}
+        </button>
+        <button
+          type="button"
+          className={s.linkButton}
+          onClick={() =>
+            onChange({ type: "listSong", id: song.id, genre: here, on: false })
+          }
+        >
+          {t("remove")}
+        </button>
+      </span>
       {open && (
         <span className={s.chips}>
           {genres.map((genre) => {
@@ -157,11 +199,9 @@ function SuggestionRow({
     <li className={s.song}>
       <input
         className={s.cell}
-        value={song.year}
-        inputMode="numeric"
-        maxLength={4}
-        aria-label={t("year")}
-        onChange={(e) => setSong({ ...song, year: e.target.value })}
+        value={song.artist}
+        aria-label={t("artist")}
+        onChange={(e) => setSong({ ...song, artist: e.target.value })}
       />
       <input
         className={s.cell}
@@ -171,37 +211,41 @@ function SuggestionRow({
       />
       <input
         className={s.cell}
-        value={song.artist}
-        aria-label={t("artist")}
-        onChange={(e) => setSong({ ...song, artist: e.target.value })}
+        value={song.year}
+        inputMode="numeric"
+        maxLength={4}
+        aria-label={t("year")}
+        onChange={(e) => setSong({ ...song, year: e.target.value })}
       />
-      <Listen id={asked.id} {...listening} />
-      <button
-        type="button"
-        className={s.linkButton}
-        disabled={
-          !song.title.trim() || !song.artist.trim() || !Number.isInteger(year)
-        }
-        onClick={() =>
-          onChange({
-            type: "acceptSuggestion",
-            n: asked.n,
-            genre,
-            title: song.title,
-            artist: song.artist,
-            year,
-          })
-        }
-      >
-        {t("accept")}
-      </button>
-      <button
-        type="button"
-        className={s.linkButton}
-        onClick={() => onChange({ type: "rejectSuggestion", n: asked.n })}
-      >
-        {t("reject")}
-      </button>
+      <span className={s.rowActions}>
+        <Listen id={asked.id} {...listening} />
+        <button
+          type="button"
+          className={s.linkButton}
+          disabled={
+            !song.title.trim() || !song.artist.trim() || !Number.isInteger(year)
+          }
+          onClick={() =>
+            onChange({
+              type: "acceptSuggestion",
+              n: asked.n,
+              genre,
+              title: song.title,
+              artist: song.artist,
+              year,
+            })
+          }
+        >
+          {t("accept")}
+        </button>
+        <button
+          type="button"
+          className={s.linkButton}
+          onClick={() => onChange({ type: "rejectSuggestion", n: asked.n })}
+        >
+          {t("reject")}
+        </button>
+      </span>
       <span className={s.chips}>
         <span className={s.note}>{t("suggestedBy", { name: asked.by })}</span>
         {genres.map((g) => (
@@ -266,7 +310,7 @@ export function SongLibrary() {
     library.genres.find((g) => g.id === picked) ?? library.genres[0];
   const on = (id: string) =>
     library.songs.filter((song) => song.genres.includes(id));
-  const songs = genre ? on(genre.id) : [];
+  const songs = genre ? byArtist(on(genre.id)) : [];
   const listed = new Set(songs.map((song) => song.id));
   // Songs the lists have as another Spotify track.
   const known = new Map(library.songs.map((song) => [songKey(song), song.id]));
@@ -400,13 +444,19 @@ export function SongLibrary() {
               className={s.input}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("searchPlaceholder")}
-              aria-label={t("search")}
+              placeholder={t(
+                library.admin ? "searchPlaceholder" : "linkPlaceholder",
+              )}
+              aria-label={t(
+                library.admin ? "searchPlaceholder" : "linkPlaceholder",
+              )}
             />
             <button
               type="submit"
               className={s.btnQuiet}
-              disabled={busy || !query.trim()}
+              disabled={
+                busy || (library.admin ? !query.trim() : !linkedTrack(query))
+              }
             >
               {t("search")}
             </button>
@@ -462,22 +512,29 @@ export function SongLibrary() {
             </ul>
           )}
 
+          {songs.length > 0 && <Stats songs={songs} />}
+
           <ul className={s.songs}>
-            {songs.map((song) =>
+            {songs.map((song, i) =>
               library.admin ? (
                 <SongRow
                   key={`${song.id}${song.year}${song.title}${song.artist}`}
                   song={song}
                   here={genre.id}
+                  more={songs[i - 1]?.artist === song.artist}
                   genres={library.genres}
                   onChange={change}
                   listening={listening}
                 />
               ) : (
-                <li key={song.id} className={s.song}>
-                  <span className={s.cell}>{song.year}</span>
-                  <span className={s.cell}>{song.title}</span>
+                <li
+                  key={song.id}
+                  className={s.song}
+                  data-more={songs[i - 1]?.artist === song.artist || undefined}
+                >
                   <span className={s.cell}>{song.artist}</span>
+                  <span className={s.cell}>{song.title}</span>
+                  <span className={s.cell}>{song.year}</span>
                 </li>
               ),
             )}

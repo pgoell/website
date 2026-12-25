@@ -497,7 +497,7 @@
           "busy": "Spotify nimmt gerade keine Suchen mehr an. Füg stattdessen den Spotify-Link des Songs ein."
         },
         "onLists": "{count, plural, one {1 Liste} other {# Listen}}",
-        "suggestHint": "Fehlt ein Song? Such dir eine Liste aus, such den Song auf Spotify und schlag ihn vor. Ein Admin entscheidet.",
+        "suggestHint": "Fehlt ein Song? Such dir eine Liste aus. Öffne den Song in Spotify, wähl Teilen und dann Songlink kopieren, und füg den Link hier ein. Ein Admin entscheidet.",
         "suggestions": "Vorschläge",
         "suggestedBy": "von {name}, für:",
         "accept": "Annehmen",
@@ -517,7 +517,15 @@
           "year": "Es zählt das Jahr, in dem er zuerst erschien, als Single oder auf einem Album, nicht das des Remasters.",
           "once": "Jeder Song ist einmal da, auf so vielen Listen, wie passen.",
           "fits": "Er steht auf der Liste, auf der man ihn suchen würde."
-        }
+        },
+        "stats": {
+          "songs": "Songs",
+          "artists": "Interpreten",
+          "decades": "Songs pro Jahrzehnt",
+          "decade": "{decade}er",
+          "most": "Meiste Songs:"
+        },
+        "linkPlaceholder": "Spotify-Link des Songs"
       },
       "player": {
         "label": "Player",
