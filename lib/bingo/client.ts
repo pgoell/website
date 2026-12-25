@@ -9,6 +9,7 @@ import {
   NAME_MAX,
   type RoomView,
   type SearchResponse,
+  type SuggestRequest,
   type TokenResponse,
 } from "./types";
 
@@ -130,6 +131,15 @@ export async function changeLibrary(action: LibraryAction): Promise<Library> {
     body: JSON.stringify(action),
   });
   return readJson<Library>(res);
+}
+
+export async function suggestSong(ask: SuggestRequest): Promise<void> {
+  const res = await fetch("/api/bingo/suggestions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(ask),
+  });
+  await readJson<unknown>(res);
 }
 
 export async function searchSongs(q: string): Promise<SearchResponse> {

@@ -17,13 +17,13 @@ const answer = (body: unknown, status = 200) =>
 const signedIn = async () =>
   (await readSession((await cookies()).get(SESSION_COOKIE)?.value)) !== null;
 
-// The song lists, for the editor. Signed-in people only.
+// The song lists, for anyone to read. Someone signed in is an admin and gets
+// the waiting suggestions too.
 export async function GET() {
-  if (!(await signedIn())) return answer({ error: "signed out" }, 401);
-  return answer(await readLibrary(await db()));
+  return answer(await readLibrary(await db(), await signedIn()));
 }
 
-// One change to the lists; answers them as they are now.
+// One change to the lists, by an admin; answers them as they are now.
 export async function POST(req: Request) {
   if (!(await signedIn())) return answer({ error: "signed out" }, 401);
   const action = parseLibraryAction(await req.json().catch(() => null));
@@ -31,5 +31,5 @@ export async function POST(req: Request) {
   const sql = await db();
   if (!(await changeLibrary(sql, action)))
     return answer({ error: "not allowed" }, 409);
-  return answer(await readLibrary(sql));
+  return answer(await readLibrary(sql, true));
 }

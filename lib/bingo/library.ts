@@ -10,16 +10,31 @@ import {
   type Library,
   type LibraryAction,
   type LibrarySong,
+  NAME_MAX,
+  SUGGESTIONS_MAX,
+  type Suggestion,
+  type SuggestRequest,
 } from "./types";
 
-export async function readLibrary(sql: Sql): Promise<Library> {
+/** The lists as an admin or as anyone else reads them. */
+export async function readLibrary(sql: Sql, admin: boolean): Promise<Library> {
   const genres = await sql<Genre[]>`
     SELECT id, name FROM bingo.genre ORDER BY created_at, id`;
   const songs = await sql<LibrarySong[]>`
     SELECT id, title, artist, year, array_agg(genre_id) AS genres
     FROM bingo.song JOIN bingo.song_genre ON song_id = id
     GROUP BY id ORDER BY year, artist, title`;
-  return { genres: [...genres], songs: [...songs] };
+  const suggestions = admin
+    ? await sql<Suggestion[]>`
+        SELECT n, song_id AS id, title, artist, year, genre_id AS genre, by
+        FROM bingo.suggestion ORDER BY n`
+    : [];
+  return {
+    admin,
+    genres: [...genres],
+    songs: [...songs],
+    suggestions: [...suggestions],
+  };
 }
 
 const text = (raw: unknown, max: number): string | null => {
@@ -28,6 +43,56 @@ const text = (raw: unknown, max: number): string | null => {
   return clean.length >= 1 && clean.length <= max ? clean : null;
 };
 
+/** The title, artist and year of a body, or null when one is off. */
+function songOf(b: Record<string, unknown>) {
+  const title = text(b.title, 200);
+  const artist = text(b.artist, 200);
+  const year = b.year;
+  return title &&
+    artist &&
+    typeof year === "number" &&
+    Number.isInteger(year) &&
+    year >= 1900 &&
+    year <= 2100
+    ? { title, artist, year }
+    : null;
+}
+
+const trackId = (raw: unknown): string | null => {
+  const id = text(raw, 40);
+  return id && /^[A-Za-z0-9]+$/.test(id) ? id : null;
+};
+
+/** A suggestion from a request body, or null when it is not one. */
+export function parseSuggestion(body: unknown): SuggestRequest | null {
+  if (typeof body !== "object" || body === null) return null;
+  const b = body as Record<string, unknown>;
+  const id = trackId(b.id);
+  const genre = text(b.genre, 40);
+  const by = text(b.by, NAME_MAX);
+  const song = songOf(b);
+  return id && genre && by && song ? { id, genre, by, ...song } : null;
+}
+
+/**
+ * Keeps a suggestion for the admins. False when the song is on that list or
+ * suggested for it already, the list is gone, or too many wait.
+ */
+export async function suggest(sql: Sql, ask: SuggestRequest): Promise<boolean> {
+  const [row] = await sql`
+    INSERT INTO bingo.suggestion (song_id, title, artist, year, genre_id, by)
+    SELECT ${ask.id}, ${ask.title}, ${ask.artist}, ${ask.year}, id, ${ask.by}
+    FROM bingo.genre
+    WHERE id = ${ask.genre}
+      AND (SELECT count(*) FROM bingo.suggestion) < ${SUGGESTIONS_MAX}
+      AND NOT EXISTS (
+        SELECT 1 FROM bingo.song_genre
+        WHERE song_id = ${ask.id} AND genre_id = ${ask.genre})
+    ON CONFLICT DO NOTHING
+    RETURNING n`;
+  return row !== undefined;
+}
+
 /** A change from a request body, or null when it is not one. */
 export function parseLibraryAction(body: unknown): LibraryAction | null {
   if (typeof body !== "object" || body === null) return null;
@@ -35,24 +100,21 @@ export function parseLibraryAction(body: unknown): LibraryAction | null {
   const id = text(b.id, 40);
   const name = text(b.name, GENRE_NAME_MAX);
   const genre = text(b.genre, 40);
+  const n = Number.isInteger(b.n) ? (b.n as number) : null;
+  if (b.type === "rejectSuggestion")
+    return n === null ? null : { type: "rejectSuggestion", n };
+  if (b.type === "acceptSuggestion") {
+    const song = songOf(b);
+    return n === null || !genre || !song
+      ? null
+      : { type: "acceptSuggestion", n, genre, ...song };
+  }
   if (b.type === "addSong" || b.type === "editSong") {
-    const title = text(b.title, 200);
-    const artist = text(b.artist, 200);
-    const year = b.year;
-    if (
-      !id ||
-      !/^[A-Za-z0-9]+$/.test(id) ||
-      !title ||
-      !artist ||
-      typeof year !== "number" ||
-      !Number.isInteger(year) ||
-      year < 1900 ||
-      year > 2100
-    )
-      return null;
-    if (b.type === "editSong")
-      return { type: "editSong", id, title, artist, year };
-    return genre ? { type: "addSong", id, title, artist, year, genre } : null;
+    const song = songOf(b);
+    const track = trackId(b.id);
+    if (!track || !song) return null;
+    if (b.type === "editSong") return { type: "editSong", id: track, ...song };
+    return genre ? { type: "addSong", id: track, genre, ...song } : null;
   }
   if (b.type === "listSong")
     return id && genre && typeof b.on === "boolean"
@@ -85,7 +147,24 @@ export async function changeLibrary(
 ): Promise<boolean> {
   try {
     await sql.begin(async (tx) => {
-      if (action.type === "addSong") {
+      if (action.type === "rejectSuggestion")
+        await tx`DELETE FROM bingo.suggestion WHERE n = ${action.n}`;
+      else if (action.type === "acceptSuggestion") {
+        const [asked] = await tx<{ id: string }[]>`
+          DELETE FROM bingo.suggestion WHERE n = ${action.n}
+          RETURNING song_id AS id`;
+        if (!asked) return;
+        // The admin's corrections win, also over a song the lists had.
+        await tx`
+          INSERT INTO bingo.song (id, title, artist, year)
+          VALUES (${asked.id}, ${action.title}, ${action.artist},
+            ${action.year})
+          ON CONFLICT (id) DO UPDATE SET title = excluded.title,
+            artist = excluded.artist, year = excluded.year`;
+        await tx`
+          INSERT INTO bingo.song_genre (song_id, genre_id)
+          VALUES (${asked.id}, ${action.genre}) ON CONFLICT DO NOTHING`;
+      } else if (action.type === "addSong") {
         await tx`
           INSERT INTO bingo.song (id, title, artist, year)
           VALUES (${action.id}, ${action.title}, ${action.artist},

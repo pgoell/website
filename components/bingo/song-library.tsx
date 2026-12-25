@@ -1,12 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
+import { loadPlayerName, savePlayerName } from "@/lib/bingo/client";
 import {
   GENRE_NAME_MAX,
   type Genre,
   type LibraryAction,
   type LibrarySong,
+  NAME_MAX,
+  type Suggestion,
 } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { useLibrary } from "./use-library";
@@ -109,13 +112,102 @@ function SongRow({
   );
 }
 
+/** A suggested song: the admin corrects it, picks its list, and decides. */
+function SuggestionRow({
+  asked,
+  genres,
+  onChange,
+}: {
+  asked: Suggestion;
+  genres: Genre[];
+  onChange: (action: LibraryAction) => void;
+}) {
+  const t = useTranslations("games.bingo.library");
+  const [song, setSong] = useState({
+    title: asked.title,
+    artist: asked.artist,
+    year: String(asked.year),
+  });
+  const [genre, setGenre] = useState(asked.genre ?? genres[0]?.id ?? "");
+  const year = Number(song.year);
+  return (
+    <li className={s.song}>
+      <input
+        className={s.cell}
+        value={song.year}
+        inputMode="numeric"
+        maxLength={4}
+        aria-label={t("year")}
+        onChange={(e) => setSong({ ...song, year: e.target.value })}
+      />
+      <input
+        className={s.cell}
+        value={song.title}
+        aria-label={t("songTitle")}
+        onChange={(e) => setSong({ ...song, title: e.target.value })}
+      />
+      <input
+        className={s.cell}
+        value={song.artist}
+        aria-label={t("artist")}
+        onChange={(e) => setSong({ ...song, artist: e.target.value })}
+      />
+      <button
+        type="button"
+        className={s.linkButton}
+        disabled={
+          !song.title.trim() || !song.artist.trim() || !Number.isInteger(year)
+        }
+        onClick={() =>
+          onChange({
+            type: "acceptSuggestion",
+            n: asked.n,
+            genre,
+            title: song.title,
+            artist: song.artist,
+            year,
+          })
+        }
+      >
+        {t("accept")}
+      </button>
+      <button
+        type="button"
+        className={s.linkButton}
+        onClick={() => onChange({ type: "rejectSuggestion", n: asked.n })}
+      >
+        {t("reject")}
+      </button>
+      <span className={s.chips}>
+        <span className={s.note}>{t("suggestedBy", { name: asked.by })}</span>
+        {genres.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={s.chip}
+            data-on={g.id === genre || undefined}
+            aria-pressed={g.id === genre}
+            onClick={() => setGenre(g.id)}
+          >
+            {g.name}
+          </button>
+        ))}
+      </span>
+    </li>
+  );
+}
+
 /**
- * The editor for the song lists: pick a list, correct or remove its songs,
- * find new ones on Spotify, and make, rename or delete lists.
+ * The song lists. Anyone reads them and suggests songs from Spotify. An
+ * admin (someone signed in) decides on the suggestions and edits: corrects
+ * or removes songs, finds new ones, and makes, renames or deletes lists.
  */
 export function SongLibrary() {
   const t = useTranslations("games.bingo.library");
-  const { library, found, busy, error, change, search } = useLibrary();
+  const { library, found, sent, busy, error, change, search, suggestOne } =
+    useLibrary();
+  const [by, setBy] = useState("");
+  useEffect(() => setBy(loadPlayerName()), []);
   const [picked, setPicked] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [query, setQuery] = useState("");
@@ -157,53 +249,90 @@ export function SongLibrary() {
             </button>
           ))}
         </div>
-        <form
-          className={s.guess}
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            void change({ type: "addGenre", name: newName }).then(() =>
-              setNewName(""),
-            );
-          }}
-        >
-          <input
-            className={s.input}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder={t("newList")}
-            maxLength={GENRE_NAME_MAX}
-            aria-label={t("newList")}
-          />
-          <button
-            type="submit"
-            className={s.btnQuiet}
-            disabled={busy || !newName.trim()}
+        {library.admin && (
+          <form
+            className={s.guess}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void change({ type: "addGenre", name: newName }).then(() =>
+                setNewName(""),
+              );
+            }}
           >
-            {t("addList")}
-          </button>
-        </form>
+            <input
+              className={s.input}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder={t("newList")}
+              maxLength={GENRE_NAME_MAX}
+              aria-label={t("newList")}
+            />
+            <button
+              type="submit"
+              className={s.btnQuiet}
+              disabled={busy || !newName.trim()}
+            >
+              {t("addList")}
+            </button>
+          </form>
+        )}
       </div>
       {error && <p className={s.error}>{t(`errors.${error}`)}</p>}
+      {!library.admin && <p className={s.note}>{t("suggestHint")}</p>}
+
+      {library.suggestions.length > 0 && (
+        <section className={s.section}>
+          <div className={s.head}>
+            <h2>{t("suggestions")}</h2>
+            <span className={s.label}>{library.suggestions.length}</span>
+          </div>
+          <ul>
+            {library.suggestions.map((asked) => (
+              <SuggestionRow
+                key={asked.n}
+                asked={asked}
+                genres={library.genres}
+                onChange={change}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {genre && (
         <section className={s.section} key={genre.id}>
           <div className={s.head}>
-            <input
-              className={s.listName}
-              defaultValue={genre.name}
-              maxLength={GENRE_NAME_MAX}
-              aria-label={t("listName")}
-              onBlur={(e) => {
-                const name = e.target.value.trim();
-                if (name && name !== genre.name)
-                  void change({ type: "renameGenre", id: genre.id, name });
-              }}
-            />
+            {library.admin ? (
+              <input
+                className={s.listName}
+                defaultValue={genre.name}
+                maxLength={GENRE_NAME_MAX}
+                aria-label={t("listName")}
+                onBlur={(e) => {
+                  const name = e.target.value.trim();
+                  if (name && name !== genre.name)
+                    void change({ type: "renameGenre", id: genre.id, name });
+                }}
+              />
+            ) : (
+              <h2>{genre.name}</h2>
+            )}
             <span className={s.label}>
               {t("count", { count: songs.length })}
             </span>
           </div>
 
+          {!library.admin && (
+            <input
+              className={s.input}
+              value={by}
+              onChange={(e) => setBy(e.target.value)}
+              placeholder={t("yourName")}
+              maxLength={NAME_MAX}
+              autoComplete="nickname"
+              aria-label={t("yourName")}
+            />
+          )}
           <form
             className={s.guess}
             onSubmit={(e: FormEvent) => {
@@ -239,6 +368,20 @@ export function SongLibrary() {
                   </span>
                   {listed.has(hit.id) ? (
                     <span className={s.label}>{t("listed")}</span>
+                  ) : sent.includes(`${hit.id} ${genre.id}`) ? (
+                    <span className={s.label}>{t("suggested")}</span>
+                  ) : !library.admin ? (
+                    <button
+                      type="button"
+                      className={s.linkButton}
+                      disabled={busy || !by.trim()}
+                      onClick={() => {
+                        savePlayerName(by);
+                        void suggestOne({ ...hit, genre: genre.id, by });
+                      }}
+                    >
+                      {t("suggest")}
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -253,24 +396,34 @@ export function SongLibrary() {
                   )}
                 </li>
               ))}
-              {found.length > 0 && <li className={s.note}>{t("yearHint")}</li>}
+              {found.length > 0 && library.admin && (
+                <li className={s.note}>{t("yearHint")}</li>
+              )}
             </ul>
           )}
 
           <ul className={s.songs}>
-            {songs.map((song) => (
-              <SongRow
-                key={`${song.id}${song.year}${song.title}${song.artist}`}
-                song={song}
-                here={genre.id}
-                genres={library.genres}
-                onChange={change}
-              />
-            ))}
+            {songs.map((song) =>
+              library.admin ? (
+                <SongRow
+                  key={`${song.id}${song.year}${song.title}${song.artist}`}
+                  song={song}
+                  here={genre.id}
+                  genres={library.genres}
+                  onChange={change}
+                />
+              ) : (
+                <li key={song.id} className={s.song}>
+                  <span className={s.cell}>{song.year}</span>
+                  <span className={s.cell}>{song.title}</span>
+                  <span className={s.cell}>{song.artist}</span>
+                </li>
+              ),
+            )}
           </ul>
           {songs.length === 0 && <p className={s.note}>{t("empty")}</p>}
 
-          {asking ? (
+          {!library.admin ? null : asking ? (
             <div className={s.actions}>
               <button
                 type="button"
