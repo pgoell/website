@@ -96,8 +96,8 @@ export interface JoinResponse {
 }
 
 /**
- * `POST /api/bingo/rooms/{code}/action`. Answers the new `RoomView` for the
- * asker.
+ * `POST /api/bingo/rooms/{code}/action?player={playerId}`. Answers the new
+ * `RoomView` for the asker (`player` as in the GET).
  *
  * - `start` (host): deal a card to every player and begin. Also starts a new
  *   round from a running game: new cards, no marks, no spin.

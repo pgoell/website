@@ -1,6 +1,8 @@
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import { BingoCard } from "@/components/bingo";
+import { BingoHome } from "@/components/bingo";
 import { AppPage } from "@/components/site/app-page";
+import { readSession, SESSION_COOKIE } from "@/lib/trips/auth";
 
 interface BingoPageProps {
   params: Promise<{ locale: string }>;
@@ -9,6 +11,9 @@ interface BingoPageProps {
 export default async function BingoPage({ params }: BingoPageProps) {
   const { locale } = await params;
   const t = await getTranslations("games");
+  const session = await readSession(
+    (await cookies()).get(SESSION_COOKIE)?.value,
+  );
 
   return (
     <AppPage
@@ -17,7 +22,7 @@ export default async function BingoPage({ params }: BingoPageProps) {
       sub={t("bingo.description")}
       lede={t("bingo.instructions")}
     >
-      <BingoCard locale={locale} />
+      <BingoHome locale={locale} canHost={session !== null} />
     </AppPage>
   );
 }

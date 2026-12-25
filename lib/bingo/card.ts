@@ -1,0 +1,89 @@
+/**
+ * Song bingo rules: cards, room codes, names, bingos and actions. Pure logic,
+ * no React. Relative imports only, as in `lib/trips/schema.ts`.
+ */
+
+import {
+  type Action,
+  type Card,
+  CODE_ALPHABET,
+  CODE_LENGTH,
+  COLORS,
+  type Marks,
+  NAME_MAX,
+  SIZE,
+  type Spin,
+} from "./types";
+
+type Random = () => number;
+
+/** Five squares of each colour, shuffled. */
+export function dealCard(random: Random = Math.random): Card {
+  const card = COLORS.flatMap((c) => Array<Card[number]>(SIZE).fill(c));
+  for (let i = card.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [card[i], card[j]] = [card[j] as Card[number], card[i] as Card[number]];
+  }
+  return card;
+}
+
+export function roomCode(random: Random = Math.random): string {
+  let code = "";
+  for (let i = 0; i < CODE_LENGTH; i++)
+    code += CODE_ALPHABET[Math.floor(random() * CODE_ALPHABET.length)];
+  return code;
+}
+
+const LINES: number[][] = [
+  ...Array.from({ length: SIZE }, (_, r) =>
+    Array.from({ length: SIZE }, (_, c) => r * SIZE + c),
+  ),
+  ...Array.from({ length: SIZE }, (_, c) =>
+    Array.from({ length: SIZE }, (_, r) => r * SIZE + c),
+  ),
+  Array.from({ length: SIZE }, (_, i) => i * SIZE + i),
+  Array.from({ length: SIZE }, (_, i) => i * SIZE + SIZE - 1 - i),
+];
+
+/** A full row, column or diagonal. */
+export const hasBingo = (marks: Marks): boolean =>
+  LINES.some((line) => line.every((i) => marks[i]));
+
+/** The name trimmed, or null when it is empty or longer than NAME_MAX. */
+export function cleanName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim();
+  return name.length >= 1 && name.length <= NAME_MAX ? name : null;
+}
+
+/** Whether the player may mark this square for this spin. */
+export function mayMark(
+  card: Card,
+  marks: Marks,
+  markedSpin: number | null,
+  spin: Spin | null,
+  cell: number,
+): boolean {
+  return (
+    spin !== null &&
+    markedSpin !== spin.n &&
+    card[cell] === spin.color &&
+    marks[cell] === false
+  );
+}
+
+/** An action from a request body, or null when it is not one. */
+export function parseAction(body: unknown): Action | null {
+  if (typeof body !== "object" || body === null) return null;
+  const b = body as Record<string, unknown>;
+  if (b.type === "start" || b.type === "spin") return { type: b.type };
+  if (
+    b.type === "mark" &&
+    typeof b.player === "string" &&
+    Number.isInteger(b.cell) &&
+    (b.cell as number) >= 0 &&
+    (b.cell as number) < SIZE * SIZE
+  )
+    return { type: "mark", player: b.player, cell: b.cell as number };
+  return null;
+}

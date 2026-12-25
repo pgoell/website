@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  cleanName,
+  dealCard,
+  hasBingo,
+  mayMark,
+  parseAction,
+  roomCode,
+} from "../card";
+import { type Card, CODE_ALPHABET, COLORS, NAME_MAX } from "../types";
+
+const none = () => Array(25).fill(false);
+const marked = (cells: number[]) => none().map((_, i) => cells.includes(i));
+
+describe("dealCard", () => {
+  it("has five squares of each colour", () => {
+    const card = dealCard();
+    expect(card).toHaveLength(25);
+    for (const c of COLORS) expect(card.filter((x) => x === c)).toHaveLength(5);
+  });
+
+  it("shuffles with the random source", () => {
+    const sorted = COLORS.flatMap((c) => Array(5).fill(c));
+    expect(dealCard(() => 0.999)).toEqual(sorted);
+    expect(dealCard(() => 0)).not.toEqual(sorted);
+  });
+});
+
+describe("roomCode", () => {
+  it("takes four letters from the alphabet", () => {
+    expect(roomCode(() => 0)).toBe("AAAA");
+    expect(roomCode(() => 0.999)).toBe("ZZZZ");
+    expect(roomCode()).toMatch(new RegExp(`^[${CODE_ALPHABET}]{4}$`));
+  });
+});
+
+describe("hasBingo", () => {
+  it("finds rows, columns and both diagonals", () => {
+    expect(hasBingo(marked([5, 6, 7, 8, 9]))).toBe(true);
+    expect(hasBingo(marked([2, 7, 12, 17, 22]))).toBe(true);
+    expect(hasBingo(marked([0, 6, 12, 18, 24]))).toBe(true);
+    expect(hasBingo(marked([4, 8, 12, 16, 20]))).toBe(true);
+  });
+
+  it("needs the whole line", () => {
+    expect(hasBingo(none())).toBe(false);
+    expect(hasBingo(marked([0, 1, 2, 3, 5]))).toBe(false);
+    expect(hasBingo(marked([4, 5, 6, 7, 8]))).toBe(false);
+  });
+});
+
+describe("cleanName", () => {
+  it("trims and keeps 1 to NAME_MAX characters", () => {
+    expect(cleanName("  Alicia ")).toBe("Alicia");
+    expect(cleanName("x".repeat(NAME_MAX))).toBe("x".repeat(NAME_MAX));
+    expect(cleanName("x".repeat(NAME_MAX + 1))).toBeNull();
+    expect(cleanName("   ")).toBeNull();
+    expect(cleanName(3)).toBeNull();
+  });
+});
+
+describe("mayMark", () => {
+  const card = COLORS.flatMap((c) => Array(5).fill(c)) as Card;
+  const spin = { n: 3, color: "pink" as const };
+
+  it("allows an open square of the spun colour, once per spin", () => {
+    expect(mayMark(card, none(), null, spin, 5)).toBe(true);
+    expect(mayMark(card, none(), 2, spin, 5)).toBe(true);
+    expect(mayMark(card, none(), 3, spin, 5)).toBe(false);
+  });
+
+  it("refuses another colour, a marked square and no spin", () => {
+    expect(mayMark(card, none(), null, spin, 0)).toBe(false);
+    expect(mayMark(card, marked([5]), null, spin, 5)).toBe(false);
+    expect(mayMark(card, none(), null, null, 5)).toBe(false);
+  });
+});
+
+describe("parseAction", () => {
+  it("reads the three actions", () => {
+    expect(parseAction({ type: "start" })).toEqual({ type: "start" });
+    expect(parseAction({ type: "spin", x: 1 })).toEqual({ type: "spin" });
+    expect(parseAction({ type: "mark", player: "p", cell: 24 })).toEqual({
+      type: "mark",
+      player: "p",
+      cell: 24,
+    });
+  });
+
+  it("refuses anything else", () => {
+    for (const body of [
+      null,
+      "start",
+      { type: "end" },
+      { type: "mark", cell: 1 },
+      { type: "mark", player: "p", cell: 25 },
+      { type: "mark", player: "p", cell: 1.5 },
+    ])
+      expect(parseAction(body)).toBeNull();
+  });
+});

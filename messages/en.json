@@ -364,11 +364,63 @@
       "tag": "1–6 players"
     },
     "bingo": {
-      "title": "Bingo Card Generator",
-      "description": "Create colorful bingo cards for any occasion",
-      "play": "Create",
-      "instructions": "Fill in your items, generate a card, and click tiles to mark them during play. Double-click to edit a tile.",
-      "tag": "Print"
+      "title": "Song Bingo",
+      "description": "Play music bingo together with friends around one speaker",
+      "play": "Play",
+      "instructions": "Open a room or enter a four-letter code. Spin the wheel, listen to the song, and mark a matching square when you guess right.",
+      "tag": "Party",
+      "categories": {
+        "yearRange": "Release year ±3",
+        "year": "Exact release year",
+        "artist": "Artist",
+        "title": "Exact song title",
+        "decade": "Decade (70s, 80s, …)"
+      },
+      "home": {
+        "joinTitle": "Join a room",
+        "codeLabel": "Room code",
+        "codePlaceholder": "ABCD",
+        "nameLabel": "Your name",
+        "namePlaceholder": "Enter your name",
+        "join": "Join room",
+        "hostTitle": "Host a game",
+        "startGame": "Start a game",
+        "creating": "Creating…",
+        "signInToHost": "Sign in to host",
+        "or": "or"
+      },
+      "room": {
+        "loading": "Loading room…",
+        "notFoundTitle": "Room not found",
+        "notFoundBody": "There is no room with code {code}. Check the code or start a new game.",
+        "backHome": "Back to Song Bingo",
+        "roomCode": "Room code",
+        "copyLink": "Copy link",
+        "copied": "Copied",
+        "joinPrompt": "Pick a name to take a seat in room {code}.",
+        "joinButton": "Join",
+        "joining": "Joining…",
+        "players": "Players",
+        "noPlayers": "Waiting for players to join…",
+        "you": "you",
+        "bingo": "Bingo!",
+        "markedCount": "{count}/25",
+        "startRound": "Start game",
+        "waitingForHost": "Waiting for the host to start…",
+        "spin": "Spin",
+        "newRound": "New round",
+        "newRoundConfirm": "Deal new cards and reset all marks?",
+        "confirm": "Yes, new round",
+        "cancel": "Cancel",
+        "wheelLegend": "Spin the wheel to pick the first category",
+        "wheelReady": "Waiting for the first spin…",
+        "currentCategory": "Guess",
+        "cardHintCanMark": "Guessed right? Tap a glowing square to mark it.",
+        "cardHintMarked": "Marked for this spin. Wait for the next spin.",
+        "cardHintWait": "Wait for the host to spin the wheel.",
+        "squareLabel": "{category}, marked",
+        "squareUnmarkedLabel": "{category}"
+      }
     }
   },
   "tools": {

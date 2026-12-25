@@ -364,11 +364,63 @@
       "tag": "1–6 Spieler"
     },
     "bingo": {
-      "title": "Bingo-Karten Generator",
-      "description": "Erstelle bunte Bingo-Karten für jeden Anlass",
-      "play": "Erstellen",
-      "instructions": "Fülle die Felder aus, erstelle eine Karte und klicke auf Kacheln um sie zu markieren. Doppelklick zum Bearbeiten.",
-      "tag": "Drucken"
+      "title": "Song-Bingo",
+      "description": "Spiel Musik-Bingo zusammen mit Freunden rund um eine Box",
+      "play": "Spielen",
+      "instructions": "Öffne einen Raum oder gib einen vierstelligen Code ein. Dreh am Rad, hör den Song und kreuz ein passendes Feld an, wenn du richtig liegst.",
+      "tag": "Party",
+      "categories": {
+        "yearRange": "Erscheinungsjahr ±3",
+        "year": "Genaues Erscheinungsjahr",
+        "artist": "Interpret",
+        "title": "Genauer Songtitel",
+        "decade": "Jahrzehnt (70er, 80er, …)"
+      },
+      "home": {
+        "joinTitle": "Raum beitreten",
+        "codeLabel": "Raumcode",
+        "codePlaceholder": "ABCD",
+        "nameLabel": "Dein Name",
+        "namePlaceholder": "Name eingeben",
+        "join": "Beitreten",
+        "hostTitle": "Spiel leiten",
+        "startGame": "Spiel starten",
+        "creating": "Wird erstellt…",
+        "signInToHost": "Zum Leiten anmelden",
+        "or": "oder"
+      },
+      "room": {
+        "loading": "Raum wird geladen…",
+        "notFoundTitle": "Raum nicht gefunden",
+        "notFoundBody": "Es gibt keinen Raum mit dem Code {code}. Prüf den Code oder starte ein neues Spiel.",
+        "backHome": "Zurück zu Song-Bingo",
+        "roomCode": "Raumcode",
+        "copyLink": "Link kopieren",
+        "copied": "Kopiert",
+        "joinPrompt": "Such dir einen Namen aus, um in Raum {code} mitzuspielen.",
+        "joinButton": "Mitspielen",
+        "joining": "Beitritt…",
+        "players": "Mitspieler",
+        "noPlayers": "Warte auf Mitspieler…",
+        "you": "du",
+        "bingo": "Bingo!",
+        "markedCount": "{count}/25",
+        "startRound": "Spiel starten",
+        "waitingForHost": "Warte, bis der Host startet…",
+        "spin": "Drehen",
+        "newRound": "Neue Runde",
+        "newRoundConfirm": "Neue Karten austeilen und alle Kreuze löschen?",
+        "confirm": "Ja, neue Runde",
+        "cancel": "Abbrechen",
+        "wheelLegend": "Dreh am Rad für die erste Kategorie",
+        "wheelReady": "Warte auf den ersten Dreh…",
+        "currentCategory": "Gesucht:",
+        "cardHintCanMark": "Richtig getippt? Tipp auf ein leuchtendes Feld.",
+        "cardHintMarked": "Für diese Runde markiert. Warte auf den nächsten Dreh.",
+        "cardHintWait": "Warte, bis der Host am Rad dreht.",
+        "squareLabel": "{category}, markiert",
+        "squareUnmarkedLabel": "{category}"
+      }
     }
   },
   "tools": {
