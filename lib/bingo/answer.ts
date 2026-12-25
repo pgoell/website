@@ -5,14 +5,13 @@
 
 import { CATEGORY, type Color, type Song } from "./types";
 
-/** Lower case, no accents, no brackets, no "the", letters and digits only. */
+/** Lower case, no accents, no leading article, letters and digits only. */
 const plain = (text: string): string =>
   text
     .normalize("NFD")
     .toLowerCase()
-    .replace(/\(.*?\)/g, "")
     .replace(/&/g, "and")
-    .replace(/^the\s+/, "")
+    .replace(/^\s*(the|der|die|das)\s+/, "")
     .replace(/[^a-z0-9]+/g, "");
 
 /** How many letters to add, drop or swap to turn one word into the other. */
@@ -39,6 +38,22 @@ function sameText(guess: string, right: string): boolean {
   return distance(a, b) <= Math.floor(b.length / 5);
 }
 
+/**
+ * The ways to write a title that count: with the words in brackets, without
+ * them, or those words alone, as in "I Got You (I Feel Good)".
+ */
+const titles = (title: string): string[] => [
+  title,
+  title.replace(/\(.*?\)/g, ""),
+  ...[...title.matchAll(/\((.*?)\)/g)].map((m) => m[1] as string),
+];
+
+/** The act as written, or one of its names, as in "Macklemore & Ryan Lewis". */
+const artists = (artist: string): string[] => [
+  artist,
+  ...artist.split(/\s*(?:&|,|\band\b)\s*/i),
+];
+
 /** A year from a guess: "1984", "84", "80s" or "'07". Null when it is none. */
 function yearOf(guess: string): number | null {
   const digits = guess.replace(/\D/g, "");
@@ -51,8 +66,10 @@ function yearOf(guess: string): number | null {
 /** Whether the guess is right for the colour of the spin. */
 export function isRight(color: Color, guess: string, song: Song): boolean {
   const category = CATEGORY[color];
-  if (category === "artist") return sameText(guess, song.artist);
-  if (category === "title") return sameText(guess, song.title);
+  if (category === "artist")
+    return artists(song.artist).some((name) => sameText(guess, name));
+  if (category === "title")
+    return titles(song.title).some((title) => sameText(guess, title));
   const year = yearOf(guess);
   if (year === null) return false;
   if (category === "year") return year === song.year;

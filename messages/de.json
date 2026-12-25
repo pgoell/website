@@ -389,7 +389,7 @@
         "noRoom": "Mit diesem Code gibt es keinen Raum.",
         "refused": "Dafür ist es zu spät.",
         "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
-        "player": "Der Song ist nicht gestartet. Lös auf und dreh noch einmal."
+        "player": "Der Song ist nicht gestartet, dieser Dreh zählt nur als Farbe."
       },
       "home": {
         "joinTitle": "Mitspielen",
