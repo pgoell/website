@@ -2,7 +2,14 @@ import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../schema";
 import { songOf } from "../songs";
-import { act, createRoom, joinRoom, songToPlay, viewRoom } from "../store";
+import {
+  act,
+  createRoom,
+  isHost,
+  joinRoom,
+  songToPlay,
+  viewRoom,
+} from "../store";
 import { GENRES, PLAYERS_MAX, type RoomView } from "../types";
 
 // A throwaway database of its own, as in lib/trips. Never the shared one.
@@ -69,6 +76,9 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
   });
 
   it("knows the host by the signed-in email", async () => {
+    expect(await isHost(sql, code, "PASCAL@x.de")).toBe(true);
+    expect(await isHost(sql, code, "alicia@x.de")).toBe(false);
+    expect(await isHost(sql, "ZZZZ", HOST)).toBe(false);
     expect((await view(null, "pascal@x.de")).host).toBe(true);
     expect((await view(null, "alicia@x.de")).host).toBe(false);
     expect((await view(null)).host).toBe(false);

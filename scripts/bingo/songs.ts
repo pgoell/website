@@ -1,7 +1,8 @@
 /**
  * Finds every song of `scripts/bingo/songs.txt` on Spotify and writes
  * `lib/bingo/songs.json`. A song Spotify does not have, or one whose year is
- * later than its Spotify album, is printed and left out.
+ * later than its Spotify album, is printed and left out. The search asks for
+ * tracks that play in Germany.
  * Usage: SPOTIFY_CLIENT_ID=… SPOTIFY_CLIENT_SECRET=… bun scripts/bingo/songs.ts
  */
 
@@ -38,7 +39,7 @@ async function find(artist: string, title: string): Promise<Found | null> {
   const q = encodeURIComponent(`track:${title} artist:${artist}`);
   for (;;) {
     const res = await fetch(
-      `https://api.spotify.com/v1/search?type=track&limit=10&q=${q}`,
+      `https://api.spotify.com/v1/search?type=track&limit=10&market=DE&q=${q}`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (res.status === 429) {
@@ -83,5 +84,5 @@ for (const line of lines) {
   songs.push({ id: found.id, title, artist, year: Number(year), genre });
 }
 
-await Bun.write("lib/bingo/songs.json", `${JSON.stringify(songs, null, 1)}\n`);
+await Bun.write("lib/bingo/songs.json", `${JSON.stringify(songs, null, 2)}\n`);
 console.log(`${songs.length} of ${lines.length} songs written`);
