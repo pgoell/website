@@ -551,7 +551,6 @@
       "tv": {
         "whichRoom": "Welchen Raum soll dieser Bildschirm zeigen?",
         "fullScreen": "Vollbild",
-        "joinAt": "Mit dem Handy mitspielen: {address} öffnen und diesen Code eingeben",
         "round": "Runde {round}",
         "bingo": "Bingo",
         "toGo": "noch {count}",
@@ -561,7 +560,9 @@
         "waiting": "{count, plural, one {Ein Tipp fehlt noch} other {# Tipps fehlen noch}}",
         "wonRound": "Runde {round} geht an {names}",
         "nobody": "Niemand lag richtig",
-        "link": "Auf dem Fernseher zeigen"
+        "link": "Auf dem Fernseher zeigen",
+        "scan": "Scannen und mitspielen",
+        "orType": "Oder {address} öffnen und eingeben:"
       }
     }
   },

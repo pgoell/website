@@ -551,7 +551,6 @@
       "tv": {
         "whichRoom": "Which room should this screen show?",
         "fullScreen": "Full screen",
-        "joinAt": "Join on your phone: open {address} and type this code",
         "round": "Round {round}",
         "bingo": "Bingo",
         "toGo": "{count} to go",
@@ -561,7 +560,9 @@
         "waiting": "{count, plural, one {One guess to go} other {# guesses to go}}",
         "wonRound": "{names} won round {round}",
         "nobody": "Nobody got it",
-        "link": "Show on a TV"
+        "link": "Show on a TV",
+        "scan": "Scan to join",
+        "orType": "Or open {address} and type"
       }
     }
   },

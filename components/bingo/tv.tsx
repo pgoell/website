@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { encode } from "uqr";
 import { toBingo } from "@/lib/bingo/card";
 import { normalizeCode } from "@/lib/bingo/client";
 import {
@@ -151,18 +152,41 @@ function Tile({
 const sizeFor = (players: number) =>
   players <= 4 ? "l" : players <= 8 ? "m" : players <= 12 ? "s" : "xs";
 
+/** The way into the room, for a phone's camera. */
+function JoinQr({ link }: { link: string }) {
+  const t = useTranslations("games.bingo.tv");
+  // The empty edge of four squares is part of the code: scanners need it.
+  const { data, size } = useMemo(() => encode(link, { border: 4 }), [link]);
+  const path = data
+    .flatMap((row, y) =>
+      row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : "")),
+    )
+    .join("");
+  return (
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      className={s.qr}
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label={t("scan")}
+    >
+      <rect width={size} height={size} fill="#fff" />
+      <path d={path} fill="#050606" />
+    </svg>
+  );
+}
+
 const names = (players: PlayerView[]) => players.map((p) => p.name).join(", ");
 
 export function BingoTv({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
   const { room, loading, notFound } = useRoom(code, true);
   const [rested, setRested] = useState<number | null>(null);
-  const [address, setAddress] = useState("");
+  const [origin, setOrigin] = useState("");
   useAwake();
-  useEffect(
-    () => setAddress(`${window.location.host}/${locale}/games/bingo`),
-    [locale],
-  );
+  useEffect(() => setOrigin(window.location.origin), []);
+  const address =
+    origin && `${origin.replace(/^https?:\/\//, "")}/${locale}/games/bingo`;
 
   if (loading) return <Screen>{null}</Screen>;
   if (notFound || !room?.tv)
@@ -195,8 +219,16 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
         <div className={s.lobby}>
           <div className={s.join}>
             <h1>{t("title")}</h1>
-            <p>{t("tv.joinAt", { address })}</p>
-            <p className={s.code}>{room.code}</p>
+            <div className={s.scan}>
+              {address && (
+                <JoinQr link={`${origin}/${locale}/games/bingo/${room.code}`} />
+              )}
+              <p>{t("tv.scan")}</p>
+            </div>
+            <p>
+              {t("tv.orType", { address })}{" "}
+              <b className={s.code}>{room.code}</b>
+            </p>
           </div>
           <div className={s.seats}>
             <h2>
