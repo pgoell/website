@@ -629,6 +629,7 @@ button.chip {
 }
 .song .chips {
   grid-column: 2 / -1;
+  align-items: center;
   padding-bottom: 6px;
 }
 .cell {

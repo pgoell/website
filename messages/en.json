@@ -527,7 +527,12 @@
         },
         "linkPlaceholder": "Spotify link of the song",
         "rejected": "Rejected songs · {count}",
-        "restore": "Put back"
+        "restore": "Put back",
+        "everyList": "All",
+        "showMore": "Show more ({count} left)",
+        "acceptAll": "Accept all {count}",
+        "cancel": "Cancel",
+        "changeLists": "Change lists"
       },
       "player": {
         "label": "Player",
