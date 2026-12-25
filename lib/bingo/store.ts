@@ -15,6 +15,7 @@ import {
   COUNTDOWN_MS,
   type Color,
   type Genre,
+  HURRY_MS,
   type Marks,
   type Phase,
   PLAYERS_MAX,
@@ -383,10 +384,26 @@ export async function act(
       const waiting = players.some(
         (p) => p !== me && guessOf(room, p) === null,
       );
-      if (!waiting && room.reveal_in === null)
+      // All in: the last seconds start, unless less than that is left.
+      if (!waiting)
         await tx`
-          UPDATE bingo.room SET reveal_at = now() + make_interval(secs => ${COUNTDOWN_MS / 1000})
+          UPDATE bingo.room SET reveal_at = least(reveal_at,
+            now() + make_interval(secs => ${COUNTDOWN_MS / 1000}))
           WHERE code = ${code}`;
+      return null;
+    }
+
+    if (action.type === "hurry") {
+      if (
+        !hidden(room) ||
+        room.reveal_in !== null ||
+        guessOf(room, me) === null
+      )
+        return "refused";
+      await tx`
+        UPDATE bingo.room
+        SET reveal_at = now() + make_interval(secs => ${HURRY_MS / 1000})
+        WHERE code = ${code}`;
       return null;
     }
 

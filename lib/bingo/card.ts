@@ -104,8 +104,11 @@ export function parseAction(body: unknown): Action | null {
     b.text.trim().length <= ANSWER_MAX
   )
     return { type: "answer", player: b.player, text: b.text.trim() };
-  if (b.type === "appeal" && typeof b.player === "string")
-    return { type: "appeal", player: b.player };
+  if (
+    (b.type === "appeal" || b.type === "hurry") &&
+    typeof b.player === "string"
+  )
+    return { type: b.type, player: b.player };
   if (
     b.type === "vote" &&
     typeof b.player === "string" &&

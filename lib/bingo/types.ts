@@ -34,6 +34,8 @@ export const PLAYERS_MAX = 20;
 export const ANSWER_MAX = 60;
 /** How long everyone waits between the last guess and the reveal. */
 export const COUNTDOWN_MS = 5000;
+/** How long the others have once a player with a guess hurries them. */
+export const HURRY_MS = 10000;
 
 /** A list of songs to play from, kept in the database (`bingo.genre`). */
 export interface Genre {
@@ -178,6 +180,8 @@ export interface JoinResponse {
  * - `answer` (a player, while the song is hidden): their guess, which they
  *   may change until the reveal. The last player's guess starts the
  *   countdown.
+ * - `hurry` (a player who has guessed, while no countdown runs): give the
+ *   others ten seconds more. They can guess until it ends.
  * - `reveal` (host): start the countdown now, whoever has not guessed.
  * - `judge` (host, once revealed): overrule the checker, and any appeal, for
  *   the player in seat `seat` (their place in `players`).
@@ -203,6 +207,7 @@ export type Action =
   | { type: "reveal" }
   | { type: "answer"; player: string; text: string }
   | { type: "judge"; seat: number; right: boolean }
+  | { type: "hurry"; player: string }
   | { type: "appeal"; player: string }
   | { type: "vote"; player: string; seat: number; vote: Vote }
   | { type: "mark"; player: string; cell: number };

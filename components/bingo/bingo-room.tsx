@@ -223,6 +223,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     toLobby,
     kick,
     close,
+    hurry,
     appeal,
     vote,
     mark,
@@ -382,27 +383,35 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </strong>
           )}
         </div>
-        {active &&
-          room.song === "hidden" &&
-          (room.revealIn !== null ? (
-            <Countdown ms={room.revealIn} />
-          ) : (
-            <div className={s.field}>
-              {room.me && (
-                <Guess
-                  key={room.spin?.n}
-                  color={active}
-                  mine={room.me.answer}
-                  onAnswer={answer}
-                />
-              )}
-              <p className={s.note}>
-                {room.me?.answer
-                  ? t("room.locked", { answer: room.me.answer })
-                  : t("room.listening")}
-              </p>
-            </div>
-          ))}
+        {active && room.song === "hidden" && (
+          <div className={s.field}>
+            {room.revealIn !== null && <Countdown ms={room.revealIn} />}
+            {room.me && (
+              <Guess
+                key={room.spin?.n}
+                color={active}
+                mine={room.me.answer}
+                endsIn={room.revealIn}
+                onAnswer={answer}
+              />
+            )}
+            {room.me?.answer && room.revealIn === null && (
+              <button
+                type="button"
+                className={s.btnQuiet}
+                onClick={hurry}
+                disabled={busy}
+              >
+                {t("room.hurry")}
+              </button>
+            )}
+            <p className={s.note}>
+              {room.me?.answer
+                ? t("room.locked", { answer: room.me.answer })
+                : t("room.listening")}
+            </p>
+          </div>
+        )}
         {active && room.song && room.song !== "hidden" && (
           <p className={s.answer} aria-live="polite">
             <strong>{room.song.title}</strong>

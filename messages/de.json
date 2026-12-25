@@ -464,7 +464,8 @@
         "samePlayers": "Dieselben Mitspieler",
         "newPlayers": "Lobby leeren",
         "kick": "Entfernen",
-        "close": "Raum schließen"
+        "close": "Raum schließen",
+        "hurry": "Den anderen 10 Sekunden geben"
       },
       "library": {
         "title": "Songlisten",
