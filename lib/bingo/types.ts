@@ -229,18 +229,36 @@ export interface LibrarySong extends Song {
   genres: string[];
 }
 
+/** A song someone wants on a list, waiting for an admin. */
+export interface Suggestion extends Song {
+  /** Its number, for accepting or rejecting it. */
+  n: number;
+  /** The Spotify track id. */
+  id: string;
+  /** The list it was suggested for, if that list is still there. */
+  genre: string | null;
+  /** Who suggested it, in their own words. */
+  by: string;
+}
+
+export const SUGGESTIONS_MAX = 200;
+
 /**
- * `GET /api/bingo/songs`: every list and every song, for the editor at
- * `/games/bingo/songs`. Signed-in people only (401 otherwise), as is every
- * route under `/api/bingo/songs`.
+ * `GET /api/bingo/songs`: every list and every song, for the page at
+ * `/games/bingo/songs`, which anyone may read. `admin` is true for someone
+ * signed in, who may change the lists and gets the waiting suggestions.
  */
 export interface Library {
+  admin: boolean;
   genres: Genre[];
   songs: LibrarySong[];
+  /** Empty for someone who is not an admin. */
+  suggestions: Suggestion[];
 }
 
 /**
- * `POST /api/bingo/songs`: change the lists. Answers the new `Library`.
+ * `POST /api/bingo/songs`: change the lists. Signed-in people only (401
+ * otherwise). Answers the new `Library`.
  * 409 when the rules forbid it (a list of that name, a list that is gone).
  *
  * - `addSong`: put a Spotify track on the list `genre`. `year` is the year
@@ -249,6 +267,9 @@ export interface Library {
  * - `editSong`: correct its title, artist or year, on every list at once.
  * - `listSong`: put a song on one more list (`on`), or take it off one. A
  *   song taken off its last list is gone.
+ * - `acceptSuggestion`: put suggestion `n` on the list `genre`, with the
+ *   title, artist and year as the admin corrected them.
+ * - `rejectSuggestion`.
  * - `addGenre`: a new, empty list.
  * - `renameGenre`.
  * - `removeGenre`: the list, and the songs that were on no other.
@@ -257,12 +278,28 @@ export type LibraryAction =
   | ({ type: "addSong"; id: string; genre: string } & Song)
   | ({ type: "editSong"; id: string } & Song)
   | { type: "listSong"; id: string; genre: string; on: boolean }
+  | ({ type: "acceptSuggestion"; n: number; genre: string } & Song)
+  | { type: "rejectSuggestion"; n: number }
   | { type: "addGenre"; name: string }
   | { type: "renameGenre"; id: string; name: string }
   | { type: "removeGenre"; id: string };
 
 /**
  * `GET /api/bingo/songs/search?q=`: tracks on Spotify for the words typed,
- * each with the year of the album it sits on, as a first guess.
+ * each with the year of the album it sits on, as a first guess. Open to
+ * anyone; 429 when people who are not signed in search too often.
  */
 export type SearchResponse = (Song & { id: string })[];
+
+/**
+ * `POST /api/bingo/suggestions`: anyone suggests a Spotify track for a list.
+ * Answers `{}`. 409 when the song is on that list or suggested already, or
+ * too many suggestions wait.
+ */
+export interface SuggestRequest extends Song {
+  /** The Spotify track id. */
+  id: string;
+  genre: string;
+  /** The suggester's name. */
+  by: string;
+}

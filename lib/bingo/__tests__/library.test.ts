@@ -1,6 +1,12 @@
 import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { changeLibrary, parseLibraryAction, readLibrary } from "../library";
+import {
+  changeLibrary,
+  parseLibraryAction,
+  parseSuggestion,
+  readLibrary,
+  suggest,
+} from "../library";
 import { migrate } from "../schema";
 import seed from "../songs.json";
 
@@ -38,6 +44,33 @@ describe("parseLibraryAction", () => {
       type: "addGenre",
       name: "Schlager",
     });
+  });
+
+  it("reads a suggestion, and an admin's verdict on one", () => {
+    const ask = { ...song, genre: "pop", by: " Anna " };
+    expect(parseSuggestion(ask)).toEqual({ ...ask, by: "Anna" });
+    expect(parseSuggestion({ ...ask, by: "" })).toBeNull();
+    expect(parseSuggestion({ ...ask, id: "a b" })).toBeNull();
+    expect(
+      parseLibraryAction({
+        type: "acceptSuggestion",
+        n: 3,
+        ...song,
+        genre: "pop",
+      }),
+    ).toEqual({
+      type: "acceptSuggestion",
+      n: 3,
+      genre: "pop",
+      title: "T",
+      artist: "A",
+      year: 1999,
+    });
+    expect(parseLibraryAction({ type: "rejectSuggestion", n: 3 })).toEqual({
+      type: "rejectSuggestion",
+      n: 3,
+    });
+    expect(parseLibraryAction({ type: "rejectSuggestion" })).toBeNull();
   });
 
   it("refuses anything else", () => {
@@ -80,7 +113,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
   afterAll(() => sql.end());
 
   it("starts as the song file", async () => {
-    const library = await readLibrary(sql);
+    const library = await readLibrary(sql, true);
     expect(library.genres).toHaveLength(8);
     expect(library.songs).toHaveLength(seedCount);
     expect(library.songs.every((s) => s.genres.length === 1)).toBe(true);
@@ -98,7 +131,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
       year: 1974,
     };
     const find = async () =>
-      (await readLibrary(sql)).songs.find((s) => s.id === "newtrack1");
+      (await readLibrary(sql, true)).songs.find((s) => s.id === "newtrack1");
     const list = (genre: string, on: boolean) =>
       changeLibrary(sql, { type: "listSong", id: "newtrack1", genre, on });
 
@@ -118,7 +151,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
       }),
     ).toBe(false);
     expect(
-      (await readLibrary(sql)).songs.find((s) => s.id === "x"),
+      (await readLibrary(sql, true)).songs.find((s) => s.id === "x"),
     ).toBeUndefined();
 
     // On a second list it is one song still, with one year.
@@ -143,7 +176,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
       id: "schlager-co",
       name: "Schlager",
     });
-    expect((await readLibrary(sql)).genres.at(-1)).toEqual({
+    expect((await readLibrary(sql, true)).genres.at(-1)).toEqual({
       id: "schlager-co",
       name: "Schlager",
     });
@@ -155,6 +188,54 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     expect((await find())?.genres).toEqual(["deutsch"]);
     await list("deutsch", false);
     expect(await find()).toBeUndefined();
-    expect((await readLibrary(sql)).songs).toHaveLength(seedCount);
+    expect((await readLibrary(sql, true)).songs).toHaveLength(seedCount);
+  });
+
+  it("keeps suggestions for the admins, who accept or reject them", async () => {
+    const ask = {
+      id: "newtrack2",
+      title: "Atemlos",
+      artist: "Helene",
+      year: 2014,
+      genre: "pop",
+      by: "Anna",
+    };
+    const listed = (await readLibrary(sql, true)).songs.find((s) =>
+      s.genres.includes("pop"),
+    );
+    expect(await suggest(sql, ask)).toBe(true);
+    expect(await suggest(sql, ask)).toBe(false);
+    expect(await suggest(sql, { ...ask, genre: "nope" })).toBe(false);
+    expect(await suggest(sql, { ...ask, id: listed?.id as string })).toBe(
+      false,
+    );
+    expect(await suggest(sql, { ...ask, genre: "rock" })).toBe(true);
+
+    expect((await readLibrary(sql, false)).suggestions).toEqual([]);
+    expect((await readLibrary(sql, false)).admin).toBe(false);
+    const [first, second] = (await readLibrary(sql, true)).suggestions;
+    expect(first).toMatchObject({ ...ask, by: "Anna" });
+
+    await changeLibrary(sql, {
+      type: "acceptSuggestion",
+      n: first?.n as number,
+      genre: "deutsch",
+      title: "Atemlos durch die Nacht",
+      artist: "Helene Fischer",
+      year: 2013,
+    });
+    await changeLibrary(sql, {
+      type: "rejectSuggestion",
+      n: second?.n as number,
+    });
+    const after = await readLibrary(sql, true);
+    expect(after.suggestions).toEqual([]);
+    expect(after.songs.find((s) => s.id === "newtrack2")).toEqual({
+      id: "newtrack2",
+      title: "Atemlos durch die Nacht",
+      artist: "Helene Fischer",
+      year: 2013,
+      genres: ["deutsch"],
+    });
   });
 });

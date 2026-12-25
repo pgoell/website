@@ -103,6 +103,20 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
     SELECT id, genre FROM bingo.song;
   ALTER TABLE bingo.song DROP COLUMN genre;
   `,
+  `
+  -- Songs people want on a list, until an admin accepts or rejects them.
+  CREATE TABLE bingo.suggestion (
+    n integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    song_id text NOT NULL,
+    title text NOT NULL,
+    artist text NOT NULL,
+    year integer NOT NULL,
+    genre_id text REFERENCES bingo.genre(id) ON DELETE SET NULL,
+    by text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (song_id, genre_id)
+  );
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

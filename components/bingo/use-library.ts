@@ -6,16 +6,23 @@ import {
   changeLibrary,
   getLibrary,
   searchSongs,
+  suggestSong,
 } from "@/lib/bingo/client";
-import type { Library, LibraryAction, SearchResponse } from "@/lib/bingo/types";
+import type {
+  Library,
+  LibraryAction,
+  SearchResponse,
+  SuggestRequest,
+} from "@/lib/bingo/types";
 
 /** Keys of `games.bingo.library.errors`. */
 export type LibraryError = "taken" | "failed";
 
-/** The song lists and the ways to change them, for the editor. */
+/** The song lists, and the ways to change them or to suggest a song. */
 export function useLibrary() {
   const [library, setLibrary] = useState<Library | null>(null);
   const [found, setFound] = useState<SearchResponse | null>(null);
+  const [sent, setSent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LibraryError | null>(null);
 
@@ -47,5 +54,15 @@ export function useLibrary() {
     [run],
   );
 
-  return { library, found, busy, error, change, search };
+  /** Suggest a song for a list; `sent` then holds what went out. */
+  const suggestOne = useCallback(
+    (ask: SuggestRequest) =>
+      run(async () => {
+        await suggestSong(ask);
+        setSent((was) => [...was, `${ask.id} ${ask.genre}`]);
+      }),
+    [run],
+  );
+
+  return { library, found, sent, busy, error, change, search, suggestOne };
 }

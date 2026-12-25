@@ -107,6 +107,10 @@ export function BingoHome({
         </button>
       </form>
 
+      <p className={s.note}>
+        <a href={`${here}/songs`}>{t("library.link")}</a>
+      </p>
+
       <section className={s.section}>
         <div className={s.head}>
           <h2>{t("home.hostTitle")}</h2>
@@ -121,9 +125,6 @@ export function BingoHome({
             >
               {t("home.open")}
             </button>
-            <p className={s.note}>
-              <a href={`${here}/songs`}>{t("library.link")}</a>
-            </p>
             <form method="post" action={signOutAction()} className={s.note}>
               <input type="hidden" name="next" value={here} />
               {t("home.signedInAs", { name: host })} ·{" "}

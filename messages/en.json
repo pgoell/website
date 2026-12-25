@@ -487,16 +487,24 @@
         "songTitle": "Title",
         "artist": "Artist",
         "remove": "Take off",
-        "empty": "No songs yet. Find some above.",
+        "empty": "No songs yet.",
         "deleteList": "Delete this list",
         "deleteConfirm": "Delete {name}",
         "keep": "Keep it",
-        "link": "Edit the song lists",
+        "link": "See the song lists and suggest songs",
         "errors": {
           "taken": "That is there already.",
           "failed": "That did not work. Try again."
         },
-        "onLists": "{count, plural, one {1 list} other {# lists}}"
+        "onLists": "{count, plural, one {1 list} other {# lists}}",
+        "suggestHint": "Missing a song? Pick a list, find the song on Spotify and suggest it. An admin decides.",
+        "suggestions": "Suggestions",
+        "suggestedBy": "from {name}, for:",
+        "accept": "Accept",
+        "reject": "Reject",
+        "suggest": "Suggest",
+        "suggested": "suggested",
+        "yourName": "Your name"
       }
     }
   },

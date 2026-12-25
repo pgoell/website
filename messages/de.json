@@ -487,16 +487,24 @@
         "songTitle": "Titel",
         "artist": "Interpret",
         "remove": "Runter",
-        "empty": "Noch keine Songs. Such oben welche.",
+        "empty": "Noch keine Songs.",
         "deleteList": "Diese Liste löschen",
         "deleteConfirm": "{name} löschen",
         "keep": "Behalten",
-        "link": "Songlisten bearbeiten",
+        "link": "Songlisten ansehen und Songs vorschlagen",
         "errors": {
           "taken": "Das gibt es schon.",
           "failed": "Das hat nicht geklappt. Versuch es noch einmal."
         },
-        "onLists": "{count, plural, one {1 Liste} other {# Listen}}"
+        "onLists": "{count, plural, one {1 Liste} other {# Listen}}",
+        "suggestHint": "Fehlt ein Song? Such dir eine Liste aus, such den Song auf Spotify und schlag ihn vor. Ein Admin entscheidet.",
+        "suggestions": "Vorschläge",
+        "suggestedBy": "von {name}, für:",
+        "accept": "Annehmen",
+        "reject": "Ablehnen",
+        "suggest": "Vorschlagen",
+        "suggested": "vorgeschlagen",
+        "yourName": "Dein Name"
       }
     }
   },

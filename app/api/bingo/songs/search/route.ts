@@ -17,11 +17,27 @@ interface Found {
   album: { release_date: string };
 }
 
-// Tracks on Spotify for the words typed in the list editor, those that play
-// in Germany. Signed-in people only.
+// Searches by people who are not signed in, all together, per minute: the
+// Spotify app behind this also feeds the home page.
+const OPEN_PER_MINUTE = 30;
+let minute = 0;
+let asked = 0;
+
+function tooMany(): boolean {
+  const now = Math.floor(Date.now() / 60000);
+  if (now !== minute) {
+    minute = now;
+    asked = 0;
+  }
+  asked += 1;
+  return asked > OPEN_PER_MINUTE;
+}
+
+// Tracks on Spotify for the words typed on the song lists page, those that
+// play in Germany. Open to anyone, since anyone may suggest a song.
 export async function GET(req: Request) {
   const user = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!user) return answer({ error: "signed out" }, 401);
+  if (!user && tooMany()) return answer({ error: "too many" }, 429);
   const q = new URL(req.url).searchParams.get("q")?.trim();
   if (!q) return answer([]);
   const token = await accessToken();
