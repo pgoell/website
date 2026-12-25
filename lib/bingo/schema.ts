@@ -48,6 +48,10 @@ const MIGRATIONS: string[] = [
     -- The host's ruling on that guess, when it overrules the checker.
     ADD COLUMN ruling boolean;
   `,
+  `
+  -- { spin, votes: { voter's player id: yes | no | pass } }
+  ALTER TABLE bingo.player ADD COLUMN appeal jsonb;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

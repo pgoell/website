@@ -12,6 +12,8 @@ import {
   type Genre,
   NAME_MAX,
   type PlayerView,
+  VOTES,
+  type Vote,
 } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
@@ -24,9 +26,13 @@ function Players({
   players,
   playing,
   onJudge,
+  onAppeal,
+  onVote,
 }: {
   players: PlayerView[];
   playing: boolean;
+  onAppeal?: () => void;
+  onVote?: (seat: number, vote: Vote) => void;
   /** For the host, once the guesses show: overrule the checker. */
   onJudge?: (seat: number, right: boolean) => void;
 }) {
@@ -71,6 +77,46 @@ function Players({
                     <b>{t(player.right ? "right" : "wrong")}</b>
                   )}
                 </span>
+              )}
+              {player.appeal ? (
+                <span className={s.appeal}>
+                  <span>
+                    {t(`appeal.${player.appeal.state}`, {
+                      cast: player.appeal.cast,
+                      of: player.appeal.of,
+                    })}
+                  </span>
+                  {player.appeal.state === "open" && !player.me && onVote && (
+                    <span className={s.chips}>
+                      {VOTES.map((vote) => (
+                        <button
+                          key={vote}
+                          type="button"
+                          className={s.chip}
+                          data-on={player.appeal?.mine === vote || undefined}
+                          onClick={() => onVote(i, vote)}
+                        >
+                          {t(`appeal.${vote}`)}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                player.me &&
+                player.right === false &&
+                player.answer !== null &&
+                onAppeal && (
+                  <span className={s.appeal}>
+                    <button
+                      type="button"
+                      className={s.linkButton}
+                      onClick={onAppeal}
+                    >
+                      {t("appeal.ask")}
+                    </button>
+                  </span>
+                )
               )}
             </li>
           ))}
@@ -156,6 +202,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     setGenres,
     answer,
     judge,
+    appeal,
+    vote,
     mark,
   } = useRoom(code);
   const player = usePlayer(code);
@@ -405,11 +453,13 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                 ? t("room.cardWait")
                 : room.song === "hidden"
                   ? t("room.cardListen")
-                  : me?.right === false
-                    ? t("room.cardWrong")
-                    : room.me.canMark
-                      ? t("room.cardCanMark")
-                      : t("room.cardMarked")}
+                  : me?.appeal?.state === "open"
+                    ? t("room.cardAppeal")
+                    : me?.right === false
+                      ? t("room.cardWrong")
+                      : room.me.canMark
+                        ? t("room.cardCanMark")
+                        : t("room.cardMarked")}
             </p>
           </div>
         )}
@@ -417,6 +467,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           players={room.players}
           playing
           onJudge={room.host ? judge : undefined}
+          onAppeal={appeal}
+          onVote={vote}
         />
         {room.host && (
           <>

@@ -64,6 +64,24 @@ export interface Spin {
   color: Color;
 }
 
+export const VOTES = ["yes", "no", "pass"] as const;
+/** A vote on an appeal: let the guess count, do not, or no opinion. */
+export type Vote = (typeof VOTES)[number];
+
+/**
+ * A player asks the others to let a guess count that the checker called
+ * wrong. Every other player votes, and nobody sees who voted what. It is
+ * decided once all have voted: granted unless more say no than yes.
+ */
+export interface Appeal {
+  state: "open" | "granted" | "denied";
+  /** How many of the other players have voted, and how many there are. */
+  cast: number;
+  of: number;
+  /** The asker's own vote on it. */
+  mine: Vote | null;
+}
+
 /** A player as the others see them. */
 export interface PlayerView {
   name: string;
@@ -78,10 +96,12 @@ export interface PlayerView {
   /** Their guess, once the song is revealed. */
   answer: string | null;
   /**
-   * Whether the guess is right, once the song is revealed: the checker's
-   * verdict, or the host's when the host overruled it.
+   * Whether the guess is right, once the song is revealed: the host's
+   * ruling, else a decided appeal, else the checker's verdict.
    */
   right: boolean | null;
+  /** Their appeal against the checker for this spin. */
+  appeal: Appeal | null;
 }
 
 /** The asking player's own card. Null in the lobby, before cards are dealt. */
@@ -160,8 +180,12 @@ export interface JoinResponse {
  *   may change until the reveal. The last player's guess starts the
  *   countdown.
  * - `reveal` (host): start the countdown now, whoever has not guessed.
- * - `judge` (host, once revealed): overrule the checker for the player in
- *   seat `seat` (their place in `players`).
+ * - `judge` (host, once revealed): overrule the checker, and any appeal, for
+ *   the player in seat `seat` (their place in `players`).
+ * - `appeal` (a player, once revealed, whose guess the checker called wrong):
+ *   ask the others to let it count. Once per spin.
+ * - `vote` (another player, while that appeal is open): their vote on the
+ *   appeal of the player in seat `seat`. It can be changed until all voted.
  * - `mark` (a player, while playing): mark square `cell` (0 to 24). Allowed
  *   when the square has the colour of the current spin, is not marked yet, the
  *   player has not marked for this spin, and, when the spin has a song, it is
@@ -177,6 +201,8 @@ export type Action =
   | { type: "reveal" }
   | { type: "answer"; player: string; text: string }
   | { type: "judge"; seat: number; right: boolean }
+  | { type: "appeal"; player: string }
+  | { type: "vote"; player: string; seat: number; vote: Vote }
   | { type: "mark"; player: string; cell: number };
 
 export interface ApiError {

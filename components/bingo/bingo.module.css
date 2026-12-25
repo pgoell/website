@@ -380,6 +380,16 @@ button.chip {
   color: var(--ink);
 }
 
+.players .appeal {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font: 400 12px / 1.4 var(--mono);
+  color: var(--dim);
+}
+
 /* ---------- the card ---------- */
 .card {
   display: grid;

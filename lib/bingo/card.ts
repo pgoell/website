@@ -16,6 +16,8 @@ import {
   NAME_MAX,
   SIZE,
   type Spin,
+  VOTES,
+  type Vote,
 } from "./types";
 
 type Random = () => number;
@@ -99,6 +101,21 @@ export function parseAction(body: unknown): Action | null {
     b.text.trim().length <= ANSWER_MAX
   )
     return { type: "answer", player: b.player, text: b.text.trim() };
+  if (b.type === "appeal" && typeof b.player === "string")
+    return { type: "appeal", player: b.player };
+  if (
+    b.type === "vote" &&
+    typeof b.player === "string" &&
+    Number.isInteger(b.seat) &&
+    (b.seat as number) >= 0 &&
+    VOTES.includes(b.vote as Vote)
+  )
+    return {
+      type: "vote",
+      player: b.player,
+      seat: b.seat as number,
+      vote: b.vote as Vote,
+    };
   if (
     b.type === "judge" &&
     Number.isInteger(b.seat) &&

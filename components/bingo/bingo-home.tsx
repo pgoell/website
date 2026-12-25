@@ -7,6 +7,7 @@ import {
   BingoApiError,
   createRoom,
   joinRoom,
+  loadPlayerId,
   loadPlayerName,
   normalizeCode,
   savePlayerId,
@@ -42,9 +43,12 @@ export function BingoHome({
     setBusy(true);
     setError(null);
     try {
-      const { playerId } = await joinRoom(code, name.trim());
-      savePlayerId(code, playerId);
-      savePlayerName(name);
+      // Someone coming back keeps the seat this browser already holds.
+      if (!loadPlayerId(code)) {
+        const { playerId } = await joinRoom(code, name.trim());
+        savePlayerId(code, playerId);
+        savePlayerName(name);
+      }
       router.push(`${here}/${code}`);
     } catch (err) {
       const status = err instanceof BingoApiError ? err.status : 0;
