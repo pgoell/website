@@ -130,6 +130,17 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
   // `Decades` in types.ts.
   `ALTER TABLE bingo.room
     ADD COLUMN decades jsonb NOT NULL DEFAULT '{"all": [], "lists": {}}'`,
+  `
+  ALTER TABLE bingo.room
+    -- Rounds dealt so far, and the spin that brought this round's first bingo.
+    ADD COLUMN round integer NOT NULL DEFAULT 0,
+    ADD COLUMN won_spin integer,
+    -- [{ round, color, song, right: player ids }], one per spin that is over.
+    ADD COLUMN heard jsonb NOT NULL DEFAULT '[]';
+  ALTER TABLE bingo.player
+    ADD COLUMN wins integer NOT NULL DEFAULT 0,
+    ADD COLUMN won_round integer;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

@@ -547,6 +547,21 @@
         "position": "Position in the song",
         "secret": "Which song is this?",
         "volume": "Volume"
+      },
+      "tv": {
+        "whichRoom": "Which room should this screen show?",
+        "fullScreen": "Full screen",
+        "joinAt": "Join on your phone: open {address} and type this code",
+        "round": "Round {round}",
+        "bingo": "Bingo",
+        "toGo": "{count} to go",
+        "points": "{count} right",
+        "wins": "{count, plural, one {1 win} other {# wins}}",
+        "in": "in",
+        "waiting": "{count, plural, one {One guess to go} other {# guesses to go}}",
+        "wonRound": "{names} won round {round}",
+        "nobody": "Nobody got it",
+        "link": "Show on a TV"
       }
     }
   },

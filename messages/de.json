@@ -547,6 +547,21 @@
         "position": "Stelle im Song",
         "secret": "Welcher Song ist das?",
         "volume": "Lautstärke"
+      },
+      "tv": {
+        "whichRoom": "Welchen Raum soll dieser Bildschirm zeigen?",
+        "fullScreen": "Vollbild",
+        "joinAt": "Mit dem Handy mitspielen: {address} öffnen und diesen Code eingeben",
+        "round": "Runde {round}",
+        "bingo": "Bingo",
+        "toGo": "noch {count}",
+        "points": "{count} richtig",
+        "wins": "{count, plural, one {1 Sieg} other {# Siege}}",
+        "in": "drin",
+        "waiting": "{count, plural, one {Ein Tipp fehlt noch} other {# Tipps fehlen noch}}",
+        "wonRound": "Runde {round} geht an {names}",
+        "nobody": "Niemand lag richtig",
+        "link": "Auf dem Fernseher zeigen"
       }
     }
   },

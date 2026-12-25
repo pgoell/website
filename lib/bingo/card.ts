@@ -49,9 +49,12 @@ const LINES: number[][] = [
   Array.from({ length: SIZE }, (_, i) => i * SIZE + SIZE - 1 - i),
 ];
 
+/** How many squares the best line still needs. */
+export const toBingo = (marks: Marks): number =>
+  Math.min(...LINES.map((line) => line.filter((i) => !marks[i]).length));
+
 /** A full row, column or diagonal. */
-export const hasBingo = (marks: Marks): boolean =>
-  LINES.some((line) => line.every((i) => marks[i]));
+export const hasBingo = (marks: Marks): boolean => toBingo(marks) === 0;
 
 /** The name trimmed, or null when it is empty or longer than NAME_MAX. */
 export function cleanName(raw: unknown): string | null {

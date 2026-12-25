@@ -8,17 +8,20 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-// The room as one player sees it, polled by everyone in it.
+// The room as one player sees it, or with `tv` as the big screen shows it.
+// Polled by everyone in it.
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ code: string }> },
 ) {
   const user = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  const query = new URL(req.url).searchParams;
   const view = await viewRoom(
     await db(),
     (await params).code.toUpperCase(),
-    new URL(req.url).searchParams.get("player"),
+    query.get("player"),
     user?.email ?? null,
+    query.has("tv"),
   );
   if (!view)
     return NextResponse.json(

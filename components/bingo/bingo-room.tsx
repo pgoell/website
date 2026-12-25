@@ -197,6 +197,15 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   const problem = error && <p className={s.error}>{t(`errors.${error}`)}</p>;
+  const tv = (
+    <a
+      href={`/${locale}/games/bingo/${code}/tv`}
+      target="_blank"
+      rel="noopener"
+    >
+      {t("tv.link")}
+    </a>
+  );
   const home = (
     <Link href={`/${locale}/games/bingo`} className={s.btnQuiet}>
       {t("room.backHome")}
@@ -286,6 +295,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
               {t("room.start")}
             </button>
             <p className={s.note}>
+              {tv} ·{" "}
               <button type="button" className={s.linkButton} onClick={close}>
                 {t("room.close")}
               </button>
@@ -483,6 +493,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         />
         {room.host && (
           <>
+            <p className={s.note}>{tv}</p>
             <div className={s.field}>
               <span className={s.label}>{t("room.music")}</span>
               {player.state === "off" ? (
