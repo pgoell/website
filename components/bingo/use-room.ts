@@ -14,11 +14,14 @@ import type { Action, RoomView } from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
 
+/** Keys of `games.bingo.errors`. */
+export type RoomError = "full" | "refused" | "failed";
+
 export interface UseRoomResult {
   room: RoomView | null;
   loading: boolean;
   notFound: boolean;
-  error: string | null;
+  error: RoomError | null;
   busy: boolean;
   join: (name: string) => Promise<boolean>;
   start: () => Promise<void>;
@@ -26,9 +29,10 @@ export interface UseRoomResult {
   mark: (cell: number) => Promise<void>;
 }
 
-function toMessage(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  return "Request failed";
+function toError(err: unknown): RoomError {
+  return err instanceof BingoApiError && err.status === 409
+    ? "refused"
+    : "failed";
 }
 
 export function useRoom(code: string): UseRoomResult {
@@ -36,7 +40,7 @@ export function useRoom(code: string): UseRoomResult {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<RoomError | null>(null);
   const [busy, setBusy] = useState(false);
 
   const playerIdRef = useRef<string | null>(null);
@@ -65,7 +69,7 @@ export function useRoom(code: string): UseRoomResult {
           setError(null);
         } else {
           pollErrorRef.current = true;
-          setError(toMessage(err));
+          setError(toError(err));
         }
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -145,7 +149,7 @@ export function useRoom(code: string): UseRoomResult {
           setNotFound(true);
           setRoom(null);
         } else {
-          setError(toMessage(err));
+          setError(toError(err) === "refused" ? "full" : "failed");
         }
         return false;
       } finally {
@@ -171,7 +175,7 @@ export function useRoom(code: string): UseRoomResult {
           setNotFound(true);
           setRoom(null);
         } else {
-          setError(toMessage(err));
+          setError(toError(err));
         }
       } finally {
         setBusy(false);
