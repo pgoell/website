@@ -427,7 +427,7 @@
         "guess": "Gesucht",
         "turning": "Dreht sich…",
         "beforeSpin": "Warte auf den ersten Dreh",
-        "cardCanMark": "Richtig gelegen? Kreuz eins der leuchtenden Felder an.",
+        "cardCanMark": "Richtig! Kreuz eins der leuchtenden Felder an.",
         "cardMarked": "Angekreuzt. Warte auf den nächsten Dreh.",
         "cardWait": "Deine Karte. Warte auf den Dreh.",
         "squareMarked": "{category}, angekreuzt",
@@ -442,8 +442,18 @@
           "error": "Spotify hat sich nicht verbunden. Vielleicht fehlt der Anmeldung die Erlaubnis zum Abspielen."
         },
         "reveal": "Auflösen",
-        "listening": "Hör zu. Der Host löst auf, wenn alle geraten haben.",
-        "cardListen": "Hör zu und rate. Angekreuzt wird, wenn der Song aufgelöst ist."
+        "listening": "Hör zu und gib deinen Tipp ab. Aufgelöst wird, sobald alle drin sind.",
+        "cardListen": "Hör zu und rate. Ein richtiger Tipp kreuzt ein Feld an.",
+        "guessYear": "Jahr",
+        "guessText": "Dein Tipp",
+        "lockIn": "Abgeben",
+        "change": "Ändern",
+        "locked": "Dein Tipp: {answer}. Bis zur Auflösung kannst du ihn ändern.",
+        "answered": "drin",
+        "noGuess": "kein Tipp",
+        "right": "richtig",
+        "wrong": "falsch",
+        "cardWrong": "Diesmal nicht. Warte auf den nächsten Dreh."
       },
       "genres": {
         "pop": "Pop",

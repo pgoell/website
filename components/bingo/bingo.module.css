@@ -346,6 +346,40 @@ button.chip {
   font-weight: 500;
 }
 
+.guess {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.countdown {
+  text-align: center;
+  color: var(--sony);
+  font: 600 96px / 1 var(--hud);
+}
+.players .verdict {
+  grid-column: 2 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -4px;
+  font: 400 13px / 1.3 var(--mono);
+  color: var(--dim);
+}
+.players .verdict :is(b, button) {
+  flex: none;
+  font: 500 11px / 1.3 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ff7a66;
+}
+.players .verdict[data-right="true"] :is(b, button) {
+  color: var(--af);
+}
+.players .verdict[data-right="true"] span {
+  color: var(--ink);
+}
+
 /* ---------- the card ---------- */
 .card {
   display: grid;

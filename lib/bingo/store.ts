@@ -5,12 +5,14 @@
  */
 
 import type { Sql } from "postgres";
+import { isRight } from "./answer";
 import { dealCard, hasBingo, mayMark, roomCode } from "./card";
 import { drawSong, songOf } from "./songs";
 import {
   type Action,
   type Card,
   COLORS,
+  COUNTDOWN_MS,
   type Color,
   GENRES,
   type Genre,
@@ -32,7 +34,10 @@ type RoomRow = {
   spin_color: Color | null;
   genres: Genre[];
   song_id: string | null;
+  /** The time to show the song has come. */
   revealed: boolean;
+  /** Milliseconds until then, while the countdown runs. */
+  reveal_in: number | null;
   played: string[];
 };
 type PlayerRow = {
@@ -41,9 +46,17 @@ type PlayerRow = {
   card: Card | null;
   marks: Marks | null;
   marked_spin: number | null;
+  answer: string | null;
+  answer_spin: number | null;
+  ruling: boolean | null;
 };
 
 const ROOM_HOURS = 24;
+
+const ROOM_COLUMNS = `code, host_email, phase, spin_n, spin_color, genres,
+  song_id, played, coalesce(reveal_at <= now(), false) AS revealed,
+  CASE WHEN reveal_at > now()
+    THEN (extract(epoch FROM reveal_at - now()) * 1000)::int END AS reveal_in`;
 
 const spinOf = (room: RoomRow): Spin | null =>
   room.spin_color ? { n: room.spin_n, color: room.spin_color } : null;
@@ -51,6 +64,19 @@ const spinOf = (room: RoomRow): Spin | null =>
 /** A spin whose song still plays unnamed: nobody marks yet. */
 const hidden = (room: RoomRow): boolean =>
   room.song_id !== null && !room.revealed;
+
+/** The player's guess for the room's current spin. */
+const guessOf = (room: RoomRow, player: PlayerRow): string | null =>
+  player.answer_spin === room.spin_n ? player.answer : null;
+
+/** Whether the guess counts, once the song shows: the host's ruling first. */
+function rightOf(room: RoomRow, player: PlayerRow): boolean | null {
+  const song = room.song_id && room.revealed ? songOf(room.song_id) : null;
+  const guess = guessOf(room, player);
+  if (!song || !room.spin_color) return null;
+  if (player.ruling !== null) return player.ruling;
+  return guess !== null && isRight(room.spin_color, guess, song);
+}
 
 const genresOf = (room: RoomRow): Genre[] =>
   room.genres.length > 0 ? room.genres : [...GENRES];
@@ -101,12 +127,11 @@ export async function viewRoom(
   email: string | null,
 ): Promise<RoomView | null> {
   const [room] = await sql<RoomRow[]>`
-    SELECT code, host_email, phase, spin_n, spin_color, genres, song_id,
-      revealed, played
-    FROM bingo.room WHERE code = ${code}`;
+    SELECT ${sql.unsafe(ROOM_COLUMNS)} FROM bingo.room WHERE code = ${code}`;
   if (!room) return null;
   const players = await sql<PlayerRow[]>`
-    SELECT id, name, card, marks, marked_spin FROM bingo.player
+    SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling
+    FROM bingo.player
     WHERE room_code = ${code} ORDER BY joined_at, id`;
   const spin = spinOf(room);
   const mine = players.find((p) => p.id === playerId);
@@ -119,6 +144,9 @@ export async function viewRoom(
       marked: p.marks?.filter(Boolean).length ?? 0,
       bingo: p.marks ? hasBingo(p.marks) : false,
       me: p === mine,
+      answered: hidden(room) && guessOf(room, p) !== null,
+      answer: room.song_id && room.revealed ? guessOf(room, p) : null,
+      right: rightOf(room, p),
     })),
     spin,
     song: !room.song_id
@@ -126,6 +154,7 @@ export async function viewRoom(
       : room.revealed
         ? songOf(room.song_id)
         : "hidden",
+    revealIn: hidden(room) ? room.reveal_in : null,
     genres: genresOf(room),
     me:
       mine?.card && mine.marks
@@ -136,7 +165,9 @@ export async function viewRoom(
               room.phase === "playing" &&
               spin !== null &&
               !hidden(room) &&
+              rightOf(room, mine) !== false &&
               mine.marked_spin !== spin.n,
+            answer: room.song_id ? guessOf(room, mine) : null,
           }
         : null,
   };
@@ -151,8 +182,7 @@ export async function act(
 ): Promise<Refusal | null> {
   return sql.begin(async (tx) => {
     const [room] = await tx<RoomRow[]>`
-      SELECT code, host_email, phase, spin_n, spin_color, genres, song_id,
-      revealed, played
+      SELECT ${tx.unsafe(ROOM_COLUMNS)}
       FROM bingo.room WHERE code = ${code} FOR UPDATE`;
     if (!room) return "missing";
     const host = email !== null && email.toLowerCase() === room.host_email;
@@ -186,8 +216,9 @@ export async function act(
 
     if (action.type === "reveal") {
       if (!host) return "forbidden";
-      if (!hidden(room)) return "refused";
-      await tx`UPDATE bingo.room SET revealed = true WHERE code = ${code}`;
+      if (!hidden(room) || room.reveal_in !== null) return "refused";
+      await tx`
+        UPDATE bingo.room SET reveal_at = now() + make_interval(secs => ${COUNTDOWN_MS / 1000}) WHERE code = ${code}`;
       return null;
     }
 
@@ -199,20 +230,49 @@ export async function act(
       await tx`
         UPDATE bingo.room
         SET spin_n = spin_n + 1, spin_color = ${color}, song_id = ${song},
-          revealed = false,
+          reveal_at = NULL,
           played = ${tx.json(song ? [...room.played, song] : room.played)}
         WHERE code = ${code}`;
+      await tx`UPDATE bingo.player SET ruling = NULL WHERE room_code = ${code}`;
       return null;
     }
 
     const players = await tx<PlayerRow[]>`
-      SELECT id, name, card, marks, marked_spin FROM bingo.player
-      WHERE room_code = ${code} FOR UPDATE`;
+      SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling
+      FROM bingo.player
+      WHERE room_code = ${code} ORDER BY joined_at, id FOR UPDATE`;
+    if (action.type === "judge") {
+      if (!host) return "forbidden";
+      const seat = players[action.seat];
+      if (!seat || !room.song_id || !room.revealed) return "refused";
+      await tx`
+        UPDATE bingo.player SET ruling = ${action.right} WHERE id = ${seat.id}`;
+      return null;
+    }
+
     const me = players.find((p) => p.id === action.player);
     if (!me) return "forbidden";
+
+    if (action.type === "answer") {
+      if (!hidden(room)) return "refused";
+      await tx`
+        UPDATE bingo.player
+        SET answer = ${action.text}, answer_spin = ${room.spin_n}, ruling = NULL
+        WHERE id = ${me.id}`;
+      const waiting = players.some(
+        (p) => p !== me && guessOf(room, p) === null,
+      );
+      if (!waiting && room.reveal_in === null)
+        await tx`
+          UPDATE bingo.room SET reveal_at = now() + make_interval(secs => ${COUNTDOWN_MS / 1000})
+          WHERE code = ${code}`;
+      return null;
+    }
+
     if (
       room.phase !== "playing" ||
       hidden(room) ||
+      rightOf(room, me) === false ||
       !me.card ||
       !me.marks ||
       !mayMark(me.card, me.marks, me.marked_spin, spinOf(room), action.cell)
