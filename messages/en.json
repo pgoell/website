@@ -389,7 +389,7 @@
         "noRoom": "There is no room with that code.",
         "refused": "Too late for that one.",
         "failed": "That did not work. Try again.",
-        "player": "The song did not start. Reveal it and spin again."
+        "player": "The song did not start, so this spin is a colour only."
       },
       "home": {
         "joinTitle": "Join a room",

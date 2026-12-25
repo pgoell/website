@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { parseAction } from "@/lib/bingo/card";
-import { act, songToPlay, viewRoom } from "@/lib/bingo/store";
+import { act, dropSong, songToPlay, viewRoom } from "@/lib/bingo/store";
 import { accessToken } from "@/lib/stats/spotify";
 import { readSession, SESSION_COOKIE } from "@/lib/trips/auth";
 import { db } from "@/lib/trips/db";
@@ -59,11 +59,13 @@ export async function POST(
   }
   if (action.type === "spin" && action.device) {
     const song = await songToPlay(sql, code);
-    if (!song || !(await play(action.device, song)))
+    if (!song || !(await play(action.device, song))) {
+      await dropSong(sql, code);
       return NextResponse.json(
         { error: "player" },
         { status: 502, headers: NO_STORE },
       );
+    }
   }
   const player =
     action.type === "mark"

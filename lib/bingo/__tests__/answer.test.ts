@@ -41,4 +41,45 @@ describe("isRight", () => {
     );
     expect(isRight("yellow", "", song)).toBe(false);
   });
+
+  it("takes a title with, without or by its words in brackets", () => {
+    const of = (title: string) => ({ ...song, title });
+    const feel = of("I Got You (I Feel Good)");
+    expect(isRight("green", "I feel good", feel)).toBe(true);
+    expect(isRight("green", "I got you", feel)).toBe(true);
+    expect(isRight("green", "I got you I feel good", feel)).toBe(true);
+    expect(
+      isRight(
+        "green",
+        "I can't get no satisfaction",
+        of("(I Can't Get No) Satisfaction"),
+      ),
+    ).toBe(true);
+    expect(
+      isRight("green", "Satisfaction", of("(I Can't Get No) Satisfaction")),
+    ).toBe(true);
+    expect(
+      isRight(
+        "green",
+        "thats the way i like it",
+        of("That's the Way (I Like It)"),
+      ),
+    ).toBe(true);
+  });
+
+  it("takes an act without its article and one name of several", () => {
+    const by = (artist: string) => ({ ...song, artist });
+    expect(isRight("yellow", "Toten Hosen", by("Die Toten Hosen"))).toBe(true);
+    expect(isRight("yellow", "ärzte", by("Die Ärzte"))).toBe(true);
+    expect(isRight("yellow", "Macklemore", by("Macklemore & Ryan Lewis"))).toBe(
+      true,
+    );
+    expect(
+      isRight("yellow", "Simon and Garfunkel", by("Simon & Garfunkel")),
+    ).toBe(true);
+    expect(
+      isRight("yellow", "Earth Wind and Fire", by("Earth, Wind & Fire")),
+    ).toBe(true);
+    expect(isRight("yellow", "Queen", by("Die Toten Hosen"))).toBe(false);
+  });
 });

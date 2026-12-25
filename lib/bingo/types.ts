@@ -155,7 +155,7 @@ export interface JoinResponse {
  * - `spin` (host, while playing): pick a colour at random. With `device`, the
  *   id of the Spotify player in the host's browser, also pick a song of the
  *   chosen genres that has not played in this room and start it there. 502
- *   when Spotify does not start it; the spin stands.
+ *   when Spotify does not start it; the spin stands, without a song.
  * - `answer` (a player, while the song is hidden): their guess, which they
  *   may change until the reveal. The last player's guess starts the
  *   countdown.

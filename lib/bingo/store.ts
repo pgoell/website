@@ -296,6 +296,11 @@ export async function songToPlay(
   return room?.song_id ?? null;
 }
 
+/** The song did not start: the spin stays, as a colour only. */
+export async function dropSong(sql: Sql, code: string): Promise<void> {
+  await sql`UPDATE bingo.room SET song_id = NULL WHERE code = ${code}`;
+}
+
 /** Whether this signed-in person opened the room. */
 export async function isHost(
   sql: Sql,
