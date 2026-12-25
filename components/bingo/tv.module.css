@@ -346,10 +346,26 @@
   line-height: 1.4;
   color: var(--dim);
 }
+.scan {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+}
+.qr {
+  flex: none;
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+}
+.join .scan p {
+  color: var(--ink);
+  font: 600 calc(var(--u) * 3.2) / 1.1 var(--hud);
+}
 .join .code {
+  display: block;
+  margin-top: 0.12em;
   color: var(--af);
-  font: 600 calc(var(--u) * 15) / 0.9 var(--hud);
-  letter-spacing: 0.08em;
+  font: 600 calc(var(--u) * 7) / 1 var(--hud);
+  letter-spacing: 0.12em;
 }
 .seats {
   display: flex;
