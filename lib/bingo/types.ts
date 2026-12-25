@@ -214,7 +214,8 @@ export interface ApiError {
 /**
  * `GET /api/bingo/rooms/{code}/spotify`: a Spotify access token for the
  * player in the host's browser. The host of this room only (403 otherwise);
- * 503 without Spotify keys.
+ * 503 without Spotify keys. `GET /api/bingo/songs/spotify` answers the same
+ * to anyone signed in, for listening on the lists page.
  */
 export interface TokenResponse {
   token: string;

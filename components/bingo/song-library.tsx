@@ -13,6 +13,22 @@ import {
 } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { useLibrary } from "./use-library";
+import { usePlayer } from "./use-player";
+
+/** What the rows need to play a song: which one plays, and the tap. */
+interface Listening {
+  now: string | null;
+  onListen: (id: string) => void;
+}
+
+function Listen({ id, now, onListen }: Listening & { id: string }) {
+  const t = useTranslations("games.bingo.library");
+  return (
+    <button type="button" className={s.linkButton} onClick={() => onListen(id)}>
+      {t(now === id ? "pause" : "play")}
+    </button>
+  );
+}
 
 /**
  * One song of the list `here`: its year, title and artist are typed over and
@@ -23,11 +39,13 @@ function SongRow({
   here,
   genres,
   onChange,
+  listening,
 }: {
   song: LibrarySong;
   here: string;
   genres: Genre[];
   onChange: (action: LibraryAction) => void;
+  listening: Listening;
 }) {
   const t = useTranslations("games.bingo.library");
   const [open, setOpen] = useState(false);
@@ -63,6 +81,7 @@ function SongRow({
         aria-label={t("artist")}
         onBlur={(e) => keep({ artist: e.target.value.trim() })}
       />
+      <Listen id={song.id} {...listening} />
       <button
         type="button"
         className={s.linkButton}
@@ -117,10 +136,12 @@ function SuggestionRow({
   asked,
   genres,
   onChange,
+  listening,
 }: {
   asked: Suggestion;
   genres: Genre[];
   onChange: (action: LibraryAction) => void;
+  listening: Listening;
 }) {
   const t = useTranslations("games.bingo.library");
   const [song, setSong] = useState({
@@ -152,6 +173,7 @@ function SuggestionRow({
         aria-label={t("artist")}
         onChange={(e) => setSong({ ...song, artist: e.target.value })}
       />
+      <Listen id={asked.id} {...listening} />
       <button
         type="button"
         className={s.linkButton}
@@ -206,6 +228,22 @@ export function SongLibrary() {
   const t = useTranslations("games.bingo.library");
   const { library, found, sent, busy, error, change, search, suggestOne } =
     useLibrary();
+  const player = usePlayer(null);
+  // The track asked for, which starts once the player is there.
+  const [wanted, setWanted] = useState<string | null>(null);
+  const { device, play } = player;
+  useEffect(() => {
+    if (device && wanted) void play(wanted);
+  }, [device, wanted, play]);
+  const listening: Listening = {
+    now: player.paused ? null : wanted,
+    onListen: (id) => {
+      if (player.state === "off") player.connect();
+      else player.wake();
+      if (id === wanted) player.toggle();
+      else setWanted(id);
+    },
+  };
   const [by, setBy] = useState("");
   useEffect(() => setBy(loadPlayerName()), []);
   const [picked, setPicked] = useState<string | null>(null);
@@ -279,6 +317,9 @@ export function SongLibrary() {
       </div>
       {error && <p className={s.error}>{t(`errors.${error}`)}</p>}
       {!library.admin && <p className={s.note}>{t("suggestHint")}</p>}
+      {player.state === "error" && (
+        <p className={s.error}>{t("playerError")}</p>
+      )}
 
       {library.suggestions.length > 0 && (
         <section className={s.section}>
@@ -293,6 +334,7 @@ export function SongLibrary() {
                 asked={asked}
                 genres={library.genres}
                 onChange={change}
+                listening={listening}
               />
             ))}
           </ul>
@@ -411,6 +453,7 @@ export function SongLibrary() {
                   here={genre.id}
                   genres={library.genres}
                   onChange={change}
+                  listening={listening}
                 />
               ) : (
                 <li key={song.id} className={s.song}>
