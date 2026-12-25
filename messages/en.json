@@ -465,15 +465,35 @@
         },
         "cardAppeal": "Your appeal is with the others."
       },
-      "genres": {
-        "pop": "Pop",
-        "rock": "Rock",
-        "hiphop": "Hip-hop",
-        "dance": "Dance",
-        "soul": "Soul & Disco",
-        "deutsch": "German",
-        "indie": "Indie",
-        "oldies": "Oldies"
+      "library": {
+        "title": "Song lists",
+        "sub": "What the bingo plays from",
+        "loading": "Fetching the lists…",
+        "lists": "Lists",
+        "newList": "Name of a new list",
+        "addList": "New list",
+        "listName": "Name of the list",
+        "count": "{count} songs",
+        "search": "Find on Spotify",
+        "searchPlaceholder": "Song and artist",
+        "nothing": "Spotify found nothing for that.",
+        "listed": "on a list",
+        "add": "Add",
+        "yearHint": "The year is the album's on Spotify. Correct it in the list if the song is older.",
+        "year": "Year",
+        "songTitle": "Title",
+        "artist": "Artist",
+        "moveTo": "List",
+        "remove": "Remove",
+        "empty": "No songs yet. Find some above.",
+        "deleteList": "Delete this list",
+        "deleteConfirm": "Delete {name} and its {count} songs",
+        "keep": "Keep it",
+        "link": "Edit the song lists",
+        "errors": {
+          "taken": "That is there already.",
+          "failed": "That did not work. Try again."
+        }
       }
     }
   },

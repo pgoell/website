@@ -8,7 +8,6 @@ import {
   CATEGORY,
   COLORS,
   type Color,
-  GENRES,
   type Genre,
   NAME_MAX,
   type PlayerView,
@@ -144,44 +143,48 @@ function Key({ active }: { active: Color | null }) {
   );
 }
 
-/** The genres the songs come from. The host switches them; the rest read. */
+/** The lists the songs come from. The host switches them; the rest read. */
 function Genres({
+  all,
   chosen,
   onChange,
 }: {
-  chosen: Genre[];
-  onChange?: (genres: Genre[]) => void;
+  all: Genre[];
+  chosen: string[];
+  onChange?: (genres: string[]) => void;
 }) {
   const t = useTranslations("games.bingo");
   return (
     <div className={s.field}>
       <span className={s.label}>{t("room.genres")}</span>
       <div className={s.chips}>
-        {(onChange ? GENRES : chosen).map((genre) => {
-          const on = chosen.includes(genre);
-          return onChange ? (
-            <button
-              key={genre}
-              type="button"
-              className={s.chip}
-              data-on={on || undefined}
-              aria-pressed={on}
-              // The last genre stays: a room plays from at least one.
-              disabled={on && chosen.length === 1}
-              onClick={() =>
-                onChange(
-                  on ? chosen.filter((g) => g !== genre) : [...chosen, genre],
-                )
-              }
-            >
-              {t(`genres.${genre}`)}
-            </button>
-          ) : (
-            <span key={genre} className={s.chip} data-on>
-              {t(`genres.${genre}`)}
-            </span>
-          );
-        })}
+        {all
+          .filter((genre) => onChange || chosen.includes(genre.id))
+          .map(({ id, name }) => {
+            const on = chosen.includes(id);
+            return onChange ? (
+              <button
+                key={id}
+                type="button"
+                className={s.chip}
+                data-on={on || undefined}
+                aria-pressed={on}
+                // The last list stays: a room plays from at least one.
+                disabled={on && chosen.length === 1}
+                onClick={() =>
+                  onChange(
+                    on ? chosen.filter((g) => g !== id) : [...chosen, id],
+                  )
+                }
+              >
+                {name}
+              </button>
+            ) : (
+              <span key={id} className={s.chip} data-on>
+                {name}
+              </span>
+            );
+          })}
       </div>
     </div>
   );
@@ -294,6 +297,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         </div>
         <Players players={room.players} playing={false} />
         <Genres
+          all={room.genreList}
           chosen={room.genres}
           onChange={room.host ? setGenres : undefined}
         />
@@ -499,7 +503,11 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                 </p>
               )}
             </div>
-            <Genres chosen={room.genres} onChange={setGenres} />
+            <Genres
+              all={room.genreList}
+              chosen={room.genres}
+              onChange={setGenres}
+            />
           </>
         )}
       </div>

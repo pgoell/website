@@ -390,6 +390,89 @@ button.chip {
   color: var(--dim);
 }
 
+/* ---------- the song lists ---------- */
+.game[data-wide] {
+  max-width: 900px;
+}
+.listName {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 4px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  outline: 0;
+  font: 600 28px / 1 var(--hud);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.listName:hover,
+.listName:focus {
+  border-color: var(--af);
+}
+.found li,
+.song {
+  display: grid;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.found li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.found small {
+  display: block;
+  font: 400 12px / 1.4 var(--mono);
+  color: var(--dim);
+}
+.song {
+  grid-template-columns: 56px minmax(0, 3fr) minmax(0, 2fr) 120px auto;
+}
+.cell {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  outline: 0;
+  font-size: 15px;
+}
+.cell:hover,
+.cell:focus {
+  border-color: var(--af);
+}
+select.cell {
+  font: 400 12px / 1.4 var(--mono);
+  color: var(--dim);
+}
+select.cell option {
+  background: var(--bg);
+  color: var(--ink);
+}
+.song .cell:first-child {
+  font: 500 13px / 1 var(--mono);
+  color: var(--sony);
+}
+@media (max-width: 700px) {
+  .song {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+  .song .cell:nth-child(3) {
+    grid-column: 2;
+    color: var(--dim);
+    font-size: 13px;
+  }
+  .song select.cell {
+    grid-column: 2;
+  }
+  .song .linkButton {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 /* ---------- the card ---------- */
 .card {
   display: grid;

@@ -1,7 +1,7 @@
 import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../schema";
-import { songOf } from "../songs";
+import list from "../songs.json";
 import {
   act,
   createRoom,
@@ -10,13 +10,31 @@ import {
   songToPlay,
   viewRoom,
 } from "../store";
-import { GENRES, PLAYERS_MAX, type RoomView } from "../types";
+import { PLAYERS_MAX, type RoomView } from "../types";
 
 // A throwaway database of its own, as in lib/trips. Never the shared one.
 const url = process.env.TEST_DATABASE_URL;
 const OWN = "bingo_store_test";
 
 const HOST = "Pascal@x.de";
+
+// The lists and songs the database starts with.
+const GENRES = [
+  { id: "pop", name: "Pop" },
+  { id: "rock", name: "Rock" },
+  { id: "hiphop", name: "Hip-hop" },
+  { id: "dance", name: "Dance" },
+  { id: "soul", name: "Soul & Disco" },
+  { id: "deutsch", name: "Deutsch" },
+  { id: "indie", name: "Indie" },
+  { id: "oldies", name: "Oldies" },
+];
+const songOf = (id: string) => {
+  const found = list.find((song) => song.id === id);
+  return found
+    ? { title: found.title, artist: found.artist, year: found.year }
+    : null;
+};
 
 describe.skipIf(!url)("bingo rooms in Postgres", () => {
   let sql: Sql;
@@ -77,7 +95,8 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       spin: null,
       song: null,
       revealIn: null,
-      genres: [...GENRES],
+      genreList: GENRES,
+      genres: GENRES.map((g) => g.id),
       me: null,
     });
     expect((await view(null)).players.every((p) => !p.me)).toBe(true);

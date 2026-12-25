@@ -4,9 +4,22 @@
  * `bingo.migration`. Add a migration at the end; never change one that has run.
  */
 
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
+import seed from "./songs.json";
 
-const MIGRATIONS: string[] = [
+// The lists the song file was written with, before lists could be edited.
+const SEED_GENRES: [string, string][] = [
+  ["pop", "Pop"],
+  ["rock", "Rock"],
+  ["hiphop", "Hip-hop"],
+  ["dance", "Dance"],
+  ["soul", "Soul & Disco"],
+  ["deutsch", "Deutsch"],
+  ["indie", "Indie"],
+  ["oldies", "Oldies"],
+];
+
+const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
   `
   CREATE TABLE bingo.room (
     code text PRIMARY KEY,
@@ -52,6 +65,32 @@ const MIGRATIONS: string[] = [
   -- { spin, votes: { voter's player id: yes | no | pass } }
   ALTER TABLE bingo.player ADD COLUMN appeal jsonb;
   `,
+  `
+  -- The song lists, edited at /games/bingo/songs.
+  CREATE TABLE bingo.genre (
+    id text PRIMARY KEY,
+    name text NOT NULL UNIQUE,
+    -- The lists show in the order they were made, also within one transaction.
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+  );
+  CREATE TABLE bingo.song (
+    -- The Spotify track id.
+    id text PRIMARY KEY,
+    title text NOT NULL,
+    artist text NOT NULL,
+    -- The year the song first came out.
+    year integer NOT NULL,
+    genre text NOT NULL REFERENCES bingo.genre(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX ON bingo.song (genre);
+  `,
+  // The lists start as the song file (scripts/bingo/songs.ts wrote it).
+  async (tx) => {
+    for (const [id, name] of SEED_GENRES)
+      await tx`INSERT INTO bingo.genre (id, name) VALUES (${id}, ${name})`;
+    await tx`INSERT INTO bingo.song ${tx(seed, "id", "title", "artist", "year", "genre")}`;
+  },
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */
@@ -64,7 +103,9 @@ export async function migrate(sql: Sql): Promise<void> {
       SELECT coalesce(max(version), 0) AS version FROM bingo.migration`;
     const done = row?.version ?? 0;
     for (let i = done; i < MIGRATIONS.length; i++) {
-      await tx.unsafe(MIGRATIONS[i] as string);
+      const step = MIGRATIONS[i];
+      if (typeof step === "string") await tx.unsafe(step);
+      else await step?.(tx);
       await tx`INSERT INTO bingo.migration (version) VALUES (${i + 1})`;
     }
   });
