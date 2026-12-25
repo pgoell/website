@@ -260,7 +260,8 @@ export interface Library {
 /**
  * `POST /api/bingo/songs`: change the lists. Signed-in people only (401
  * otherwise). Answers the new `Library`.
- * 409 when the rules forbid it (a list of that name, a list that is gone).
+ * 409 when the rules forbid it (a list of that name, a list that is gone, a
+ * song the lists have as another Spotify track).
  *
  * - `addSong`: put a Spotify track on the list `genre`. `year` is the year
  *   the song first came out, which Spotify often gets wrong. A track the
@@ -288,14 +289,16 @@ export type LibraryAction =
 /**
  * `GET /api/bingo/songs/search?q=`: tracks on Spotify for the words typed,
  * each with the year of the album it sits on, as a first guess. Open to
- * anyone; 429 when people who are not signed in search too often.
+ * anyone. A pasted link to a Spotify track finds that track, also while
+ * Spotify refuses searches. 429 when people who are not signed in search too
+ * often, or when Spotify has had enough of us.
  */
 export type SearchResponse = (Song & { id: string })[];
 
 /**
  * `POST /api/bingo/suggestions`: anyone suggests a Spotify track for a list.
- * Answers `{}`. 409 when the song is on that list or suggested already, or
- * too many suggestions wait.
+ * Answers `{}`. 409 when it breaks a rule (`rules.ts`), the song is on that
+ * list or suggested already, or too many suggestions wait.
  */
 export interface SuggestRequest extends Song {
   /** The Spotify track id. */

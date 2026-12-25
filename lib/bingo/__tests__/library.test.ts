@@ -126,7 +126,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     expect(await add("Schlager & Co")).toBe(false);
     const song = {
       id: "newtrack1",
-      title: "Griechischer Wein",
+      title: "Aber bitte mit Sahne",
       artist: "Udo Jürgens",
       year: 1974,
     };
@@ -194,7 +194,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
   it("keeps suggestions for the admins, who accept or reject them", async () => {
     const ask = {
       id: "newtrack2",
-      title: "Atemlos",
+      title: "Herz",
       artist: "Helene",
       year: 2014,
       genre: "pop",
@@ -220,7 +220,7 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
       type: "acceptSuggestion",
       n: first?.n as number,
       genre: "deutsch",
-      title: "Atemlos durch die Nacht",
+      title: "Herzbeben",
       artist: "Helene Fischer",
       year: 2013,
     });
@@ -232,10 +232,29 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     expect(after.suggestions).toEqual([]);
     expect(after.songs.find((s) => s.id === "newtrack2")).toEqual({
       id: "newtrack2",
-      title: "Atemlos durch die Nacht",
+      title: "Herzbeben",
       artist: "Helene Fischer",
       year: 2013,
       genres: ["deutsch"],
     });
+  });
+
+  it("takes each song once and only the original from visitors", async () => {
+    const ask = {
+      id: "other1",
+      title: "Take On Me - 2015 Remaster",
+      artist: "a-ha",
+      year: 1985,
+      genre: "rock",
+      by: "Anna",
+    };
+    expect(await suggest(sql, ask)).toBe(false);
+    expect(await changeLibrary(sql, { type: "addSong", ...ask })).toBe(false);
+    const fresh = { ...ask, title: "The Sun Always Shines on T.V." };
+    expect(await suggest(sql, { ...fresh, title: "Manhattan - Live" })).toBe(
+      false,
+    );
+    expect(await suggest(sql, fresh)).toBe(true);
+    expect(await suggest(sql, { ...fresh, id: "other2" })).toBe(false);
   });
 });

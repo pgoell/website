@@ -10,6 +10,19 @@ interface Player {
   disconnect(): void;
   activateElement(): Promise<void>;
   togglePlay(): Promise<void>;
+  seek(ms: number): Promise<void>;
+}
+interface SdkState {
+  paused: boolean;
+  position: number;
+  duration: number;
+  track_window: {
+    current_track: {
+      name: string;
+      artists: { name: string }[];
+      album: { images: { url: string }[] };
+    } | null;
+  };
 }
 declare global {
   interface Window {
@@ -26,6 +39,17 @@ declare global {
 
 const SDK = "https://sdk.scdn.co/spotify-player.js";
 
+/** What this tab has on, playing or paused. Times in milliseconds. */
+export interface NowPlaying {
+  paused: boolean;
+  position: number;
+  duration: number;
+  /** As Spotify names it. A game must not show these before the reveal. */
+  title: string;
+  artist: string;
+  cover?: string;
+}
+
 export type PlayerState = "off" | "connecting" | "ready" | "error";
 
 /**
@@ -36,7 +60,7 @@ export type PlayerState = "off" | "connecting" | "ready" | "error";
 export function usePlayer(code: string | null) {
   const [state, setState] = useState<PlayerState>("off");
   const [device, setDevice] = useState<string | null>(null);
-  const [paused, setPaused] = useState(true);
+  const [now, setNow] = useState<NowPlaying | null>(null);
   const player = useRef<Player | null>(null);
 
   useEffect(() => () => player.current?.disconnect(), []);
@@ -59,6 +83,7 @@ export function usePlayer(code: string | null) {
       });
       made.addListener("not_ready", () => {
         setDevice(null);
+        setNow(null);
         setState("connecting");
       });
       for (const failure of [
@@ -67,10 +92,22 @@ export function usePlayer(code: string | null) {
         "account_error",
       ])
         made.addListener(failure, () => setState("error"));
-      made.addListener(
-        "player_state_changed",
-        (now: { paused: boolean } | null) => setPaused(now?.paused ?? true),
-      );
+      // Null once another device took over.
+      made.addListener("player_state_changed", (state: SdkState | null) => {
+        const track = state?.track_window.current_track;
+        setNow(
+          state && track
+            ? {
+                paused: state.paused,
+                position: state.position,
+                duration: state.duration,
+                title: track.name,
+                artist: track.artists.map((a) => a.name).join(", "),
+                cover: track.album.images[0]?.url,
+              }
+            : null,
+        );
+      });
       void made.activateElement();
       void made.connect();
       player.current = made;
@@ -86,6 +123,7 @@ export function usePlayer(code: string | null) {
   /** Call in the tap that starts a song, for phones that ask each time. */
   const wake = useCallback(() => void player.current?.activateElement(), []);
   const toggle = useCallback(() => void player.current?.togglePlay(), []);
+  const seek = useCallback((ms: number) => void player.current?.seek(ms), []);
 
   /** Starts a track here. For the lists page, where the song is no secret. */
   const play = useCallback(
@@ -107,5 +145,5 @@ export function usePlayer(code: string | null) {
     [code, device],
   );
 
-  return { state, device, paused, connect, wake, toggle, play };
+  return { state, device, now, connect, wake, toggle, seek, play };
 }

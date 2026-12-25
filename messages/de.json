@@ -434,8 +434,6 @@
         "music": "Musik",
         "connect": "Songs hier abspielen",
         "playerReady": "Dieses Gerät spielt die Songs",
-        "pause": "Pause",
-        "resume": "Weiter",
         "player": {
           "connecting": "Verbinde mit Spotify…",
           "error": "Spotify hat sich nicht verbunden. Vielleicht fehlt der Anmeldung die Erlaubnis zum Abspielen."
@@ -477,8 +475,8 @@
         "addList": "Neue Liste",
         "listName": "Name der Liste",
         "count": "{count} Songs",
-        "search": "Auf Spotify suchen",
-        "searchPlaceholder": "Song und Interpret",
+        "search": "Suchen",
+        "searchPlaceholder": "Song und Interpret oder ein Spotify-Link",
         "nothing": "Dazu hat Spotify nichts gefunden.",
         "listed": "auf dieser Liste",
         "add": "Hinzufügen",
@@ -493,8 +491,9 @@
         "keep": "Behalten",
         "link": "Songlisten ansehen und Songs vorschlagen",
         "errors": {
-          "taken": "Das gibt es schon.",
-          "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+          "taken": "Das gibt es schon, oder es verstößt gegen eine Regel.",
+          "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+          "busy": "Spotify nimmt gerade keine Suchen mehr an. Füg stattdessen den Spotify-Link des Songs ein."
         },
         "onLists": "{count, plural, one {1 Liste} other {# Listen}}",
         "suggestHint": "Fehlt ein Song? Such dir eine Liste aus, such den Song auf Spotify und schlag ihn vor. Ein Admin entscheidet.",
@@ -507,7 +506,24 @@
         "yourName": "Dein Name",
         "play": "Anhören",
         "pause": "Pause",
-        "playerError": "Spotify hat das hier nicht abgespielt."
+        "playerError": "Spotify hat das hier nicht abgespielt.",
+        "twin": "schon auf einer Liste",
+        "version": "nicht das Original",
+        "rulesTitle": "Was auf eine Liste gehört",
+        "rules": {
+          "known": "Auf einer Party erkennen ihn die meisten in 20 Sekunden.",
+          "original": "Die originale Studioaufnahme: kein Live-Mitschnitt, Remix, Cover und keine Neuaufnahme.",
+          "year": "Es zählt das Jahr, in dem er zuerst erschien, als Single oder auf einem Album, nicht das des Remasters.",
+          "once": "Jeder Song ist einmal da, auf so vielen Listen, wie passen.",
+          "fits": "Er steht auf der Liste, auf der man ihn suchen würde."
+        }
+      },
+      "player": {
+        "label": "Player",
+        "play": "Abspielen",
+        "pause": "Pause",
+        "position": "Stelle im Song",
+        "secret": "Welcher Song ist das?"
       }
     }
   },

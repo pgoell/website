@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { cleanTitle, linkedTrack } from "@/lib/bingo/rules";
 import type { SearchResponse } from "@/lib/bingo/types";
 import { accessToken } from "@/lib/stats/spotify";
 import { readSession, SESSION_COOKIE } from "@/lib/trips/auth";
@@ -22,6 +23,8 @@ interface Found {
 const OPEN_PER_MINUTE = 30;
 let minute = 0;
 let asked = 0;
+// Spotify said when it takes searches again. Asking earlier only prolongs it.
+let closedUntil = 0;
 
 function tooMany(): boolean {
   const now = Math.floor(Date.now() / 60000);
@@ -42,15 +45,29 @@ export async function GET(req: Request) {
   if (!q) return answer([]);
   const token = await accessToken();
   if (!token) return answer({ error: "no Spotify" }, 503);
+  const track = linkedTrack(q);
+  if (!track && Date.now() < closedUntil)
+    return answer({ error: "too many" }, 429);
   const res = await fetch(
-    `https://api.spotify.com/v1/search?type=track&limit=10&market=DE&q=${encodeURIComponent(q)}`,
+    track
+      ? `https://api.spotify.com/v1/tracks/${track}?market=DE`
+      : `https://api.spotify.com/v1/search?type=track&limit=10&market=DE&q=${encodeURIComponent(q)}`,
     { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
   );
+  if (res.status === 429) {
+    if (!track)
+      closedUntil =
+        Date.now() + Number(res.headers.get("retry-after") ?? 60) * 1000;
+    return answer({ error: "too many" }, 429);
+  }
+  if (track && (res.status === 404 || res.status === 400)) return answer([]);
   if (!res.ok) return answer({ error: "Spotify" }, 502);
-  const { tracks } = (await res.json()) as { tracks: { items: Found[] } };
-  const found: SearchResponse = tracks.items.map((item) => ({
+  const items: Found[] = track
+    ? [await res.json()]
+    : (await res.json()).tracks.items;
+  const found: SearchResponse = items.map((item) => ({
     id: item.id,
-    title: item.name,
+    title: cleanTitle(item.name),
     artist: item.artists[0]?.name ?? "",
     year: Number(item.album.release_date.slice(0, 4)),
   }));

@@ -16,7 +16,7 @@ import type {
 } from "@/lib/bingo/types";
 
 /** Keys of `games.bingo.library.errors`. */
-export type LibraryError = "taken" | "failed";
+export type LibraryError = "taken" | "busy" | "failed";
 
 /** The song lists, and the ways to change them or to suggest a song. */
 export function useLibrary() {
@@ -32,9 +32,8 @@ export function useLibrary() {
     try {
       await work();
     } catch (err) {
-      setError(
-        err instanceof BingoApiError && err.status === 409 ? "taken" : "failed",
-      );
+      const status = err instanceof BingoApiError ? err.status : 0;
+      setError(status === 409 ? "taken" : status === 429 ? "busy" : "failed");
     } finally {
       setBusy(false);
     }

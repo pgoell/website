@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 import { loadPlayerName, savePlayerName } from "@/lib/bingo/client";
+import { isOtherVersion, songKey } from "@/lib/bingo/rules";
 import {
   GENRE_NAME_MAX,
   type Genre,
@@ -12,6 +13,7 @@ import {
   type Suggestion,
 } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
+import { PlayerBar } from "./player-bar";
 import { useLibrary } from "./use-library";
 import { usePlayer } from "./use-player";
 
@@ -236,7 +238,7 @@ export function SongLibrary() {
     if (device && wanted) void play(wanted);
   }, [device, wanted, play]);
   const listening: Listening = {
-    now: player.paused ? null : wanted,
+    now: player.now && !player.now.paused ? wanted : null,
     onListen: (id) => {
       if (player.state === "off") player.connect();
       else player.wake();
@@ -266,6 +268,8 @@ export function SongLibrary() {
     library.songs.filter((song) => song.genres.includes(id));
   const songs = genre ? on(genre.id) : [];
   const listed = new Set(songs.map((song) => song.id));
+  // Songs the lists have as another Spotify track.
+  const known = new Map(library.songs.map((song) => [songKey(song), song.id]));
 
   return (
     <div className={s.game} data-wide>
@@ -317,6 +321,16 @@ export function SongLibrary() {
       </div>
       {error && <p className={s.error}>{t(`errors.${error}`)}</p>}
       {!library.admin && <p className={s.note}>{t("suggestHint")}</p>}
+      <details className={s.rules}>
+        <summary>{t("rulesTitle")}</summary>
+        <ol>
+          {(["known", "original", "year", "once", "fits"] as const).map(
+            (rule) => (
+              <li key={rule}>{t(`rules.${rule}`)}</li>
+            ),
+          )}
+        </ol>
+      </details>
       {player.state === "error" && (
         <p className={s.error}>{t("playerError")}</p>
       )}
@@ -412,6 +426,10 @@ export function SongLibrary() {
                     <span className={s.label}>{t("listed")}</span>
                   ) : sent.includes(`${hit.id} ${genre.id}`) ? (
                     <span className={s.label}>{t("suggested")}</span>
+                  ) : (known.get(songKey(hit)) ?? hit.id) !== hit.id ? (
+                    <span className={s.label}>{t("twin")}</span>
+                  ) : isOtherVersion(hit.title) && !library.admin ? (
+                    <span className={s.label}>{t("version")}</span>
                   ) : !library.admin ? (
                     <button
                       type="button"
@@ -499,6 +517,14 @@ export function SongLibrary() {
             </p>
           )}
         </section>
+      )}
+      {player.now && (
+        <PlayerBar
+          player={player}
+          title={player.now.title}
+          artist={player.now.artist}
+          cover={player.now.cover}
+        />
       )}
     </div>
   );
