@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { parseAction } from "@/lib/bingo/card";
-import { act, viewRoom } from "@/lib/bingo/store";
+import { act, songToPlay, viewRoom } from "@/lib/bingo/store";
+import { accessToken } from "@/lib/stats/spotify";
 import { readSession, SESSION_COOKIE } from "@/lib/trips/auth";
 import { db } from "@/lib/trips/db";
 
@@ -15,7 +16,27 @@ const REFUSED = {
   refused: [409, "not allowed now"],
 } as const;
 
-// Start, spin or mark. Answers the room as the asker sees it: the marking
+// Starts a track on the player in the host's browser. The server does it, so
+// the page never learns which song it is.
+async function play(device: string, song: string): Promise<boolean> {
+  const token = await accessToken();
+  if (!token) return false;
+  const res = await fetch(
+    `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(device)}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ uris: [`spotify:track:${song}`] }),
+    },
+  );
+  if (!res.ok) console.error(`Spotify play failed: ${res.status}`);
+  return res.ok;
+}
+
+// Start, spin, reveal, mark or pick genres. Answers the room as the asker sees it: the marking
 // player, or for the host's start and spin the `player` in the query, as in GET.
 export async function POST(
   req: Request,
@@ -35,6 +56,14 @@ export async function POST(
   if (refusal) {
     const [status, error] = REFUSED[refusal];
     return NextResponse.json({ error }, { status, headers: NO_STORE });
+  }
+  if (action.type === "spin" && action.device) {
+    const song = await songToPlay(sql, code);
+    if (!song || !(await play(action.device, song)))
+      return NextResponse.json(
+        { error: "player" },
+        { status: 502, headers: NO_STORE },
+      );
   }
   const player =
     action.type === "mark"

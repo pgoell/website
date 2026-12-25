@@ -388,7 +388,8 @@
         "full": "This room is full.",
         "noRoom": "There is no room with that code.",
         "refused": "Too late for that one.",
-        "failed": "That did not work. Try again."
+        "failed": "That did not work. Try again.",
+        "player": "The song did not start. Reveal it and spin again."
       },
       "home": {
         "joinTitle": "Join a room",
@@ -429,7 +430,30 @@
         "cardCanMark": "Got it right? Cross off one of the lit squares.",
         "cardMarked": "Crossed off. Wait for the next spin.",
         "cardWait": "Your card. Wait for the spin.",
-        "squareMarked": "{category}, crossed off"
+        "squareMarked": "{category}, crossed off",
+        "genres": "Genres",
+        "music": "Music",
+        "connect": "Play the songs here",
+        "playerReady": "This device plays the songs",
+        "pause": "Pause",
+        "resume": "Play",
+        "player": {
+          "connecting": "Connecting to Spotify…",
+          "error": "Spotify did not connect. The login may be missing the permission to play."
+        },
+        "reveal": "Reveal",
+        "listening": "Listen. The host reveals the song when everyone has guessed.",
+        "cardListen": "Listen and guess. You cross off once the song is revealed."
+      },
+      "genres": {
+        "pop": "Pop",
+        "rock": "Rock",
+        "hiphop": "Hip-hop",
+        "dance": "Dance",
+        "soul": "Soul & Disco",
+        "deutsch": "German",
+        "indie": "Indie",
+        "oldies": "Oldies"
       }
     }
   },

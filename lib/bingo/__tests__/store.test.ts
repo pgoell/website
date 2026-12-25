@@ -1,8 +1,9 @@
 import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../schema";
-import { act, createRoom, joinRoom, viewRoom } from "../store";
-import { PLAYERS_MAX, type RoomView } from "../types";
+import { songOf } from "../songs";
+import { act, createRoom, joinRoom, songToPlay, viewRoom } from "../store";
+import { GENRES, PLAYERS_MAX, type RoomView } from "../types";
 
 // A throwaway database of its own, as in lib/trips. Never the shared one.
 const url = process.env.TEST_DATABASE_URL;
@@ -58,6 +59,8 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
         { name: "Ben", marked: 0, bingo: false, me: false },
       ],
       spin: null,
+      song: null,
+      genres: [...GENRES],
       me: null,
     });
     expect((await view(null)).players.every((p) => !p.me)).toBe(true);
@@ -187,5 +190,56 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     expect(await viewRoom(sql, code, null, null)).toBeNull();
     const [left] = await sql`SELECT count(*)::int AS n FROM bingo.player`;
     expect(left?.n).toBe(0);
+  });
+
+  it("keeps the song of a spin from everyone until the host reveals it", async () => {
+    const ana = await join("Ana");
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "genres", genres: ["deutsch"] }, HOST);
+    expect(await act(sql, code, { type: "reveal" }, HOST)).toBe("refused");
+    await act(sql, code, { type: "spin", device: "d" }, HOST);
+
+    const id = (await songToPlay(sql, code)) as string;
+    const song = songOf(id);
+    for (const v of [
+      await view(ana),
+      await view(ana, HOST),
+      await view(null),
+    ]) {
+      expect(v.song).toBe("hidden");
+      expect(JSON.stringify(v)).not.toContain(id);
+      expect(JSON.stringify(v)).not.toContain(song?.title);
+    }
+    const before = await view(ana);
+    expect(before.me?.canMark).toBe(false);
+    const cell = (before.me?.card ?? []).indexOf(before.spin?.color as never);
+    const mark = () =>
+      act(sql, code, { type: "mark", player: ana, cell }, null);
+    expect(await mark()).toBe("refused");
+
+    expect(await act(sql, code, { type: "reveal" }, "ana@x.de")).toBe(
+      "forbidden",
+    );
+    expect(await act(sql, code, { type: "reveal" }, HOST)).toBeNull();
+    expect((await view(ana)).song).toEqual(song);
+    expect(await mark()).toBeNull();
+  });
+
+  it("plays from the chosen genres and no song twice", async () => {
+    await act(sql, code, { type: "start" }, HOST);
+    expect(
+      await act(sql, code, { type: "genres", genres: ["oldies"] }, "ana@x.de"),
+    ).toBe("forbidden");
+    await act(sql, code, { type: "genres", genres: ["oldies"] }, HOST);
+    expect((await view(null)).genres).toEqual(["oldies"]);
+    const heard = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      await act(sql, code, { type: "spin", device: "d" }, HOST);
+      heard.add((await songToPlay(sql, code)) as string);
+    }
+    expect(heard.size).toBe(12);
+
+    await act(sql, code, { type: "spin" }, HOST);
+    expect((await view(null)).song).toBeNull();
   });
 });

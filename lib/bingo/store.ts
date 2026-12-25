@@ -6,11 +6,14 @@
 
 import type { Sql } from "postgres";
 import { dealCard, hasBingo, mayMark, roomCode } from "./card";
+import { drawSong, songOf } from "./songs";
 import {
   type Action,
   type Card,
   COLORS,
   type Color,
+  GENRES,
+  type Genre,
   type Marks,
   type Phase,
   PLAYERS_MAX,
@@ -27,6 +30,10 @@ type RoomRow = {
   phase: Phase;
   spin_n: number;
   spin_color: Color | null;
+  genres: Genre[];
+  song_id: string | null;
+  revealed: boolean;
+  played: string[];
 };
 type PlayerRow = {
   id: string;
@@ -40,6 +47,13 @@ const ROOM_HOURS = 24;
 
 const spinOf = (room: RoomRow): Spin | null =>
   room.spin_color ? { n: room.spin_n, color: room.spin_color } : null;
+
+/** A spin whose song still plays unnamed: nobody marks yet. */
+const hidden = (room: RoomRow): boolean =>
+  room.song_id !== null && !room.revealed;
+
+const genresOf = (room: RoomRow): Genre[] =>
+  room.genres.length > 0 ? room.genres : [...GENRES];
 
 /** Opens a room for the signed-in host and answers its code. */
 export async function createRoom(sql: Sql, hostEmail: string): Promise<string> {
@@ -87,7 +101,8 @@ export async function viewRoom(
   email: string | null,
 ): Promise<RoomView | null> {
   const [room] = await sql<RoomRow[]>`
-    SELECT code, host_email, phase, spin_n, spin_color
+    SELECT code, host_email, phase, spin_n, spin_color, genres, song_id,
+      revealed, played
     FROM bingo.room WHERE code = ${code}`;
   if (!room) return null;
   const players = await sql<PlayerRow[]>`
@@ -106,6 +121,12 @@ export async function viewRoom(
       me: p === mine,
     })),
     spin,
+    song: !room.song_id
+      ? null
+      : room.revealed
+        ? songOf(room.song_id)
+        : "hidden",
+    genres: genresOf(room),
     me:
       mine?.card && mine.marks
         ? {
@@ -114,6 +135,7 @@ export async function viewRoom(
             canMark:
               room.phase === "playing" &&
               spin !== null &&
+              !hidden(room) &&
               mine.marked_spin !== spin.n,
           }
         : null,
@@ -129,7 +151,8 @@ export async function act(
 ): Promise<Refusal | null> {
   return sql.begin(async (tx) => {
     const [room] = await tx<RoomRow[]>`
-      SELECT code, host_email, phase, spin_n, spin_color
+      SELECT code, host_email, phase, spin_n, spin_color, genres, song_id,
+      revealed, played
       FROM bingo.room WHERE code = ${code} FOR UPDATE`;
     if (!room) return "missing";
     const host = email !== null && email.toLowerCase() === room.host_email;
@@ -147,8 +170,24 @@ export async function act(
           WHERE id = ${id}`;
       }
       await tx`
-        UPDATE bingo.room SET phase = 'playing', spin_color = NULL
+        UPDATE bingo.room
+        SET phase = 'playing', spin_color = NULL, song_id = NULL
         WHERE code = ${code}`;
+      return null;
+    }
+
+    if (action.type === "genres") {
+      if (!host) return "forbidden";
+      await tx`
+        UPDATE bingo.room SET genres = ${tx.json(action.genres)}
+        WHERE code = ${code}`;
+      return null;
+    }
+
+    if (action.type === "reveal") {
+      if (!host) return "forbidden";
+      if (!hidden(room)) return "refused";
+      await tx`UPDATE bingo.room SET revealed = true WHERE code = ${code}`;
       return null;
     }
 
@@ -156,8 +195,12 @@ export async function act(
       if (!host) return "forbidden";
       if (room.phase !== "playing") return "refused";
       const color = COLORS[Math.floor(Math.random() * COLORS.length)] as Color;
+      const song = action.device ? drawSong(genresOf(room), room.played) : null;
       await tx`
-        UPDATE bingo.room SET spin_n = spin_n + 1, spin_color = ${color}
+        UPDATE bingo.room
+        SET spin_n = spin_n + 1, spin_color = ${color}, song_id = ${song},
+          revealed = false,
+          played = ${tx.json(song ? [...room.played, song] : room.played)}
         WHERE code = ${code}`;
       return null;
     }
@@ -169,6 +212,7 @@ export async function act(
     if (!me) return "forbidden";
     if (
       room.phase !== "playing" ||
+      hidden(room) ||
       !me.card ||
       !me.marks ||
       !mayMark(me.card, me.marks, me.marked_spin, spinOf(room), action.cell)
@@ -180,4 +224,26 @@ export async function act(
       WHERE id = ${me.id}`;
     return null;
   });
+}
+
+/** The Spotify track of the room's current spin, for the route to start. */
+export async function songToPlay(
+  sql: Sql,
+  code: string,
+): Promise<string | null> {
+  const [room] = await sql<{ song_id: string | null }[]>`
+    SELECT song_id FROM bingo.room WHERE code = ${code}`;
+  return room?.song_id ?? null;
+}
+
+/** Whether this signed-in person opened the room. */
+export async function isHost(
+  sql: Sql,
+  code: string,
+  email: string,
+): Promise<boolean> {
+  const [room] = await sql`
+    SELECT 1 FROM bingo.room
+    WHERE code = ${code} AND host_email = ${email.toLowerCase()}`;
+  return room !== undefined;
 }

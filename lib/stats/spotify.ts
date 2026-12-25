@@ -64,7 +64,8 @@ export interface Listening {
 
 let token: { value: string; expires: number } | null = null;
 
-async function accessToken(): Promise<string | null> {
+/** A fresh access token for the owner's account; null without the keys. */
+export async function accessToken(): Promise<string | null> {
   const { SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN } =
     process.env;
   if (!SPOTIFY_CLIENT_ID || !SPOTIFY_CLIENT_SECRET || !SPOTIFY_REFRESH_TOKEN)
