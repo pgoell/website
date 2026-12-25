@@ -91,6 +91,18 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
       await tx`INSERT INTO bingo.genre (id, name) VALUES (${id}, ${name})`;
     await tx`INSERT INTO bingo.song ${tx(seed, "id", "title", "artist", "year", "genre")}`;
   },
+  `
+  -- A song can be on several lists.
+  CREATE TABLE bingo.song_genre (
+    song_id text NOT NULL REFERENCES bingo.song(id) ON DELETE CASCADE,
+    genre_id text NOT NULL REFERENCES bingo.genre(id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, genre_id)
+  );
+  CREATE INDEX ON bingo.song_genre (genre_id);
+  INSERT INTO bingo.song_genre (song_id, genre_id)
+    SELECT id, genre FROM bingo.song;
+  ALTER TABLE bingo.song DROP COLUMN genre;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

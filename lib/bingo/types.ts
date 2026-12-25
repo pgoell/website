@@ -222,10 +222,11 @@ export interface TokenResponse {
 
 export const GENRE_NAME_MAX = 30;
 
-/** A song of a list, as the editor shows it. `id` is its Spotify track id. */
+/** A song as the editor shows it. `id` is its Spotify track id. */
 export interface LibrarySong extends Song {
   id: string;
-  genre: string;
+  /** The lists it is on, at least one. */
+  genres: string[];
 }
 
 /**
@@ -240,20 +241,22 @@ export interface Library {
 
 /**
  * `POST /api/bingo/songs`: change the lists. Answers the new `Library`.
- * 409 when the rules forbid it (a list of that name, a song already listed).
+ * 409 when the rules forbid it (a list of that name, a list that is gone).
  *
- * - `addSong`: put a Spotify track on a list. `year` is the year the song
- *   first came out, which Spotify often gets wrong.
- * - `editSong`: correct its title, artist or year, or move it to another list.
- * - `removeSong`.
+ * - `addSong`: put a Spotify track on the list `genre`. `year` is the year
+ *   the song first came out, which Spotify often gets wrong. A track the
+ *   lists know already keeps its title, artist and year.
+ * - `editSong`: correct its title, artist or year, on every list at once.
+ * - `listSong`: put a song on one more list (`on`), or take it off one. A
+ *   song taken off its last list is gone.
  * - `addGenre`: a new, empty list.
  * - `renameGenre`.
- * - `removeGenre`: the list and all its songs.
+ * - `removeGenre`: the list, and the songs that were on no other.
  */
 export type LibraryAction =
-  | ({ type: "addSong" } & LibrarySong)
-  | ({ type: "editSong" } & LibrarySong)
-  | { type: "removeSong"; id: string }
+  | ({ type: "addSong"; id: string; genre: string } & Song)
+  | ({ type: "editSong"; id: string } & Song)
+  | { type: "listSong"; id: string; genre: string; on: boolean }
   | { type: "addGenre"; name: string }
   | { type: "renameGenre"; id: string; name: string }
   | { type: "removeGenre"; id: string };
@@ -262,4 +265,4 @@ export type LibraryAction =
  * `GET /api/bingo/songs/search?q=`: tracks on Spotify for the words typed,
  * each with the year of the album it sits on, as a first guess.
  */
-export type SearchResponse = Omit<LibrarySong, "genre">[];
+export type SearchResponse = (Song & { id: string })[];

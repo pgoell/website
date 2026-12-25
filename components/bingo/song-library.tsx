@@ -11,26 +11,32 @@ import {
 import s from "./bingo.module.css";
 import { useLibrary } from "./use-library";
 
-/** One song: its year, title and artist are typed over and kept on leaving. */
+/**
+ * One song of the list `here`: its year, title and artist are typed over and
+ * kept on leaving, and "Lists" opens the lists it is on.
+ */
 function SongRow({
   song,
+  here,
   genres,
   onChange,
 }: {
   song: LibrarySong;
+  here: string;
   genres: Genre[];
   onChange: (action: LibraryAction) => void;
 }) {
   const t = useTranslations("games.bingo.library");
+  const [open, setOpen] = useState(false);
   const keep = (part: Partial<LibrarySong>) => {
-    const next = { ...song, ...part };
+    const { id, title, artist, year } = { ...song, ...part };
     if (
-      next.title.trim() &&
-      next.artist.trim() &&
-      Number.isInteger(next.year) &&
-      JSON.stringify(next) !== JSON.stringify(song)
+      title.trim() &&
+      artist.trim() &&
+      Number.isInteger(year) &&
+      (title !== song.title || artist !== song.artist || year !== song.year)
     )
-      onChange({ type: "editSong", ...next });
+      onChange({ type: "editSong", id, title, artist, year });
   };
   return (
     <li className={s.song}>
@@ -54,25 +60,51 @@ function SongRow({
         aria-label={t("artist")}
         onBlur={(e) => keep({ artist: e.target.value.trim() })}
       />
-      <select
-        className={s.cell}
-        value={song.genre}
-        aria-label={t("moveTo")}
-        onChange={(e) => keep({ genre: e.target.value })}
-      >
-        {genres.map((genre) => (
-          <option key={genre.id} value={genre.id}>
-            {genre.name}
-          </option>
-        ))}
-      </select>
       <button
         type="button"
         className={s.linkButton}
-        onClick={() => onChange({ type: "removeSong", id: song.id })}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {t("onLists", { count: song.genres.length })}
+      </button>
+      <button
+        type="button"
+        className={s.linkButton}
+        onClick={() =>
+          onChange({ type: "listSong", id: song.id, genre: here, on: false })
+        }
       >
         {t("remove")}
       </button>
+      {open && (
+        <span className={s.chips}>
+          {genres.map((genre) => {
+            const on = song.genres.includes(genre.id);
+            return (
+              <button
+                key={genre.id}
+                type="button"
+                className={s.chip}
+                data-on={on || undefined}
+                aria-pressed={on}
+                // The last list stays; Remove takes the song off for good.
+                disabled={on && song.genres.length === 1}
+                onClick={() =>
+                  onChange({
+                    type: "listSong",
+                    id: song.id,
+                    genre: genre.id,
+                    on: !on,
+                  })
+                }
+              >
+                {genre.name}
+              </button>
+            );
+          })}
+        </span>
+      )}
     </li>
   );
 }
@@ -100,8 +132,10 @@ export function SongLibrary() {
 
   const genre =
     library.genres.find((g) => g.id === picked) ?? library.genres[0];
-  const songs = library.songs.filter((song) => song.genre === genre?.id);
-  const listed = new Set(library.songs.map((song) => song.id));
+  const on = (id: string) =>
+    library.songs.filter((song) => song.genres.includes(id));
+  const songs = genre ? on(genre.id) : [];
+  const listed = new Set(songs.map((song) => song.id));
 
   return (
     <div className={s.game} data-wide>
@@ -119,8 +153,7 @@ export function SongLibrary() {
                 setAsking(false);
               }}
             >
-              {g.name} ·{" "}
-              {library.songs.filter((song) => song.genre === g.id).length}
+              {g.name} · {on(g.id).length}
             </button>
           ))}
         </div>
@@ -229,6 +262,7 @@ export function SongLibrary() {
               <SongRow
                 key={`${song.id}${song.year}${song.title}${song.artist}`}
                 song={song}
+                here={genre.id}
                 genres={library.genres}
                 onChange={change}
               />
@@ -247,7 +281,7 @@ export function SongLibrary() {
                   void change({ type: "removeGenre", id: genre.id });
                 }}
               >
-                {t("deleteConfirm", { name: genre.name, count: songs.length })}
+                {t("deleteConfirm", { name: genre.name })}
               </button>
               <button
                 type="button"

@@ -480,23 +480,23 @@
         "search": "Auf Spotify suchen",
         "searchPlaceholder": "Song und Interpret",
         "nothing": "Dazu hat Spotify nichts gefunden.",
-        "listed": "auf einer Liste",
+        "listed": "auf dieser Liste",
         "add": "Hinzufügen",
         "yearHint": "Das Jahr ist das des Albums auf Spotify. Korrigier es in der Liste, wenn der Song älter ist.",
         "year": "Jahr",
         "songTitle": "Titel",
         "artist": "Interpret",
-        "moveTo": "Liste",
-        "remove": "Entfernen",
+        "remove": "Runter",
         "empty": "Noch keine Songs. Such oben welche.",
         "deleteList": "Diese Liste löschen",
-        "deleteConfirm": "{name} mit {count} Songs löschen",
+        "deleteConfirm": "{name} löschen",
         "keep": "Behalten",
         "link": "Songlisten bearbeiten",
         "errors": {
           "taken": "Das gibt es schon.",
           "failed": "Das hat nicht geklappt. Versuch es noch einmal."
-        }
+        },
+        "onLists": "{count, plural, one {1 Liste} other {# Listen}}"
       }
     }
   },

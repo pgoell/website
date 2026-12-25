@@ -427,7 +427,14 @@ button.chip {
   color: var(--dim);
 }
 .song {
-  grid-template-columns: 56px minmax(0, 3fr) minmax(0, 2fr) 120px auto;
+  grid-template-columns: 56px minmax(0, 3fr) minmax(0, 2fr) auto auto;
+}
+.song .linkButton {
+  font: 400 12px / 1.4 var(--mono);
+}
+.song .chips {
+  grid-column: 2 / -1;
+  padding-bottom: 6px;
 }
 .cell {
   width: 100%;
@@ -443,14 +450,6 @@ button.chip {
 .cell:focus {
   border-color: var(--af);
 }
-select.cell {
-  font: 400 12px / 1.4 var(--mono);
-  color: var(--dim);
-}
-select.cell option {
-  background: var(--bg);
-  color: var(--ink);
-}
 .song .cell:first-child {
   font: 500 13px / 1 var(--mono);
   color: var(--sony);
@@ -464,12 +463,12 @@ select.cell option {
     color: var(--dim);
     font-size: 13px;
   }
-  .song select.cell {
-    grid-column: 2;
-  }
   .song .linkButton {
-    grid-column: 3;
     grid-row: 1;
+    grid-column: 3;
+  }
+  .song .linkButton:first-of-type {
+    grid-row: 2;
   }
 }
 
