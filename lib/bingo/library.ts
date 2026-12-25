@@ -4,6 +4,7 @@
  */
 
 import type { Sql } from "postgres";
+import { isOtherVersion, songKey } from "./rules";
 import {
   GENRE_NAME_MAX,
   type Genre,
@@ -11,6 +12,7 @@ import {
   type LibraryAction,
   type LibrarySong,
   NAME_MAX,
+  type Song,
   SUGGESTIONS_MAX,
   type Suggestion,
   type SuggestRequest,
@@ -74,11 +76,28 @@ export function parseSuggestion(body: unknown): SuggestRequest | null {
   return id && genre && by && song ? { id, genre, by, ...song } : null;
 }
 
+/** Whether the lists (or the suggestions) have this song as another track. */
+async function isTwin(
+  sql: Sql,
+  song: Song & { id: string },
+  waiting = false,
+): Promise<boolean> {
+  const others = await sql<Song[]>`
+    SELECT title, artist, year FROM bingo.song WHERE id <> ${song.id}
+    UNION ALL
+    SELECT title, artist, year FROM bingo.suggestion
+    WHERE ${waiting} AND song_id <> ${song.id}`;
+  const key = songKey(song);
+  return others.some((other) => songKey(other) === key);
+}
+
 /**
- * Keeps a suggestion for the admins. False when the song is on that list or
- * suggested for it already, the list is gone, or too many wait.
+ * Keeps a suggestion for the admins. False when it breaks a rule (`rules.ts`),
+ * the song is on that list or suggested for it already, the list is gone, or
+ * too many wait.
  */
 export async function suggest(sql: Sql, ask: SuggestRequest): Promise<boolean> {
+  if (isOtherVersion(ask.title) || (await isTwin(sql, ask, true))) return false;
   const [row] = await sql`
     INSERT INTO bingo.suggestion (song_id, title, artist, year, genre_id, by)
     SELECT ${ask.id}, ${ask.title}, ${ask.artist}, ${ask.year}, id, ${ask.by}
@@ -145,6 +164,12 @@ export async function changeLibrary(
   sql: Sql,
   action: LibraryAction,
 ): Promise<boolean> {
+  if (action.type === "addSong" && (await isTwin(sql, action))) return false;
+  if (action.type === "acceptSuggestion") {
+    const [asked] = await sql<{ id: string }[]>`
+      SELECT song_id AS id FROM bingo.suggestion WHERE n = ${action.n}`;
+    if (asked && (await isTwin(sql, { ...action, id: asked.id }))) return false;
+  }
   try {
     await sql.begin(async (tx) => {
       if (action.type === "rejectSuggestion")

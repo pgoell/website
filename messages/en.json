@@ -434,8 +434,6 @@
         "music": "Music",
         "connect": "Play the songs here",
         "playerReady": "This device plays the songs",
-        "pause": "Pause",
-        "resume": "Play",
         "player": {
           "connecting": "Connecting to Spotify…",
           "error": "Spotify did not connect. The login may be missing the permission to play."
@@ -477,8 +475,8 @@
         "addList": "New list",
         "listName": "Name of the list",
         "count": "{count} songs",
-        "search": "Find on Spotify",
-        "searchPlaceholder": "Song and artist",
+        "search": "Find",
+        "searchPlaceholder": "Song and artist, or a Spotify link",
         "nothing": "Spotify found nothing for that.",
         "listed": "on this list",
         "add": "Add",
@@ -493,8 +491,9 @@
         "keep": "Keep it",
         "link": "See the song lists and suggest songs",
         "errors": {
-          "taken": "That is there already.",
-          "failed": "That did not work. Try again."
+          "taken": "That is there already, or it breaks a rule.",
+          "failed": "That did not work. Try again.",
+          "busy": "Spotify takes no more searches for now. Paste the song's Spotify link instead."
         },
         "onLists": "{count, plural, one {1 list} other {# lists}}",
         "suggestHint": "Missing a song? Pick a list, find the song on Spotify and suggest it. An admin decides.",
@@ -507,7 +506,24 @@
         "yourName": "Your name",
         "play": "Play",
         "pause": "Pause",
-        "playerError": "Spotify did not play that here."
+        "playerError": "Spotify did not play that here.",
+        "twin": "already on a list",
+        "version": "not the original",
+        "rulesTitle": "What belongs on a list",
+        "rules": {
+          "known": "Most people at a party know it within 20 seconds.",
+          "original": "The original studio recording: no live take, remix, cover or new recording.",
+          "year": "The year is the one it first came out, on a single or an album, not the remaster's.",
+          "once": "Each song is there once, on as many lists as fit.",
+          "fits": "It is on the list where people would look for it."
+        }
+      },
+      "player": {
+        "label": "Player",
+        "play": "Play",
+        "pause": "Pause",
+        "position": "Position in the song",
+        "secret": "Which song is this?"
       }
     }
   },

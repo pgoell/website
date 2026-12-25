@@ -17,6 +17,7 @@ import {
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
 import { Countdown, Guess } from "./guess";
+import { PlayerBar } from "./player-bar";
 import { usePlayer } from "./use-player";
 import { useRoom } from "./use-room";
 import { Wheel } from "./wheel";
@@ -348,6 +349,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   const turning = room.spin !== null && rested !== room.spin.n;
   const active = room.spin && !turning ? room.spin.color : null;
   const me = room.players.find((p) => p.me);
+  const shown = room.song === "hidden" ? null : room.song;
 
   return (
     <div className={s.game} data-playing>
@@ -529,16 +531,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                   {t("room.connect")}
                 </button>
               ) : player.state === "ready" ? (
-                <p className={s.note}>
-                  {t("room.playerReady")} ·{" "}
-                  <button
-                    type="button"
-                    className={s.linkButton}
-                    onClick={player.toggle}
-                  >
-                    {player.paused ? t("room.resume") : t("room.pause")}
-                  </button>
-                </p>
+                <p className={s.note}>{t("room.playerReady")}</p>
               ) : (
                 <p className={player.state === "error" ? s.error : s.note}>
                   {t(`room.player.${player.state}`)}
@@ -553,6 +546,16 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           </>
         )}
       </div>
+      {shown ? (
+        <PlayerBar
+          player={player}
+          title={shown.title}
+          artist={shown.artist}
+          cover={player.now?.cover}
+        />
+      ) : (
+        <PlayerBar player={player} title={t("player.secret")} />
+      )}
     </div>
   );
 }
