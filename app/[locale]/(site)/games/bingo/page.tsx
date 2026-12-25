@@ -17,12 +17,12 @@ export default async function BingoPage({ params }: BingoPageProps) {
 
   return (
     <AppPage
-      up={{ href: `/${locale}/games`, label: t("title") }}
+      up={{ href: `/${locale}`, label: t("bingo.up") }}
       title={t("bingo.title")}
       sub={t("bingo.description")}
       lede={t("bingo.instructions")}
     >
-      <BingoHome locale={locale} canHost={session !== null} />
+      <BingoHome locale={locale} host={session?.name ?? null} />
     </AppPage>
   );
 }
