@@ -497,7 +497,7 @@
           "busy": "Spotify takes no more searches for now. Paste the song's Spotify link instead."
         },
         "onLists": "{count, plural, one {1 list} other {# lists}}",
-        "suggestHint": "Missing a song? Pick a list, find the song on Spotify and suggest it. An admin decides.",
+        "suggestHint": "Missing a song? Pick a list. In Spotify open the song, choose Share, then Copy song link, and paste the link here. An admin decides.",
         "suggestions": "Suggestions",
         "suggestedBy": "from {name}, for:",
         "accept": "Accept",
@@ -517,7 +517,15 @@
           "year": "The year is the one it first came out, on a single or an album, not the remaster's.",
           "once": "Each song is there once, on as many lists as fit.",
           "fits": "It is on the list where people would look for it."
-        }
+        },
+        "stats": {
+          "songs": "Songs",
+          "artists": "Artists",
+          "decades": "Songs per decade",
+          "decade": "{decade}s",
+          "most": "Most songs:"
+        },
+        "linkPlaceholder": "Spotify link of the song"
       },
       "player": {
         "label": "Player",
