@@ -140,7 +140,7 @@ jj bookmark create feature/other
 - Pomodoro timer at `/tools/pomodoro` (presets, scheduling, stats)
 
 **Planned** (see `docs/IMPLEMENTATION_PLAN.md`):
-- Song bingo game (Spotify OAuth)
+- Song bingo: playing the songs from the site (Spotify)
 - Blog enhancements (syntax highlighting, more MDX components)
 
 ## Infrastructure
