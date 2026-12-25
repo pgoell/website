@@ -32,6 +32,10 @@ export interface UseRoomResult {
   answer: (text: string) => Promise<void>;
   /** The host overrules the checker for the player in this seat. */
   judge: (seat: number, right: boolean) => Promise<void>;
+  /** Back to the lobby, with the players seated or every seat cleared. */
+  toLobby: (keep: boolean) => Promise<void>;
+  kick: (seat: number) => Promise<void>;
+  close: () => Promise<void>;
   /** Ask the others to let the own guess count. */
   appeal: () => Promise<void>;
   /** Vote on the appeal of the player in this seat. */
@@ -224,6 +228,15 @@ export function useRoom(code: string): UseRoomResult {
     [act],
   );
 
+  const toLobby = useCallback(
+    (keep: boolean) => act({ type: "lobby", keep }),
+    [act],
+  );
+  const kick = useCallback(
+    (seat: number) => act({ type: "kick", seat }),
+    [act],
+  );
+  const close = useCallback(() => act({ type: "close" }), [act]);
   const appeal = useCallback(async () => {
     const player = playerIdRef.current;
     if (player) await act({ type: "appeal", player });
@@ -257,6 +270,9 @@ export function useRoom(code: string): UseRoomResult {
     setGenres,
     answer,
     judge,
+    toLobby,
+    kick,
+    close,
     appeal,
     vote,
     mark,

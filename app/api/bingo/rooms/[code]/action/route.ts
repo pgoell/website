@@ -71,7 +71,12 @@ export async function POST(
     action.type === "mark"
       ? action.player
       : new URL(req.url).searchParams.get("player");
-  return NextResponse.json(await viewRoom(sql, code, player, email), {
-    headers: NO_STORE,
-  });
+  const view = await viewRoom(sql, code, player, email);
+  // The host closed the room.
+  if (!view)
+    return NextResponse.json(
+      { error: "no such room" },
+      { status: 404, headers: NO_STORE },
+    );
+  return NextResponse.json(view, { headers: NO_STORE });
 }

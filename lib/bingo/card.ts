@@ -79,7 +79,12 @@ export function mayMark(
 export function parseAction(body: unknown): Action | null {
   if (typeof body !== "object" || body === null) return null;
   const b = body as Record<string, unknown>;
-  if (b.type === "start" || b.type === "reveal") return { type: b.type };
+  if (b.type === "start" || b.type === "reveal" || b.type === "close")
+    return { type: b.type };
+  if (b.type === "lobby" && typeof b.keep === "boolean")
+    return { type: "lobby", keep: b.keep };
+  if (b.type === "kick" && Number.isInteger(b.seat) && (b.seat as number) >= 0)
+    return { type: "kick", seat: b.seat as number };
   if (b.type === "spin")
     return typeof b.device === "string" && b.device
       ? { type: "spin", device: b.device }
