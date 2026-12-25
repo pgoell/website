@@ -504,7 +504,10 @@
         "reject": "Ablehnen",
         "suggest": "Vorschlagen",
         "suggested": "vorgeschlagen",
-        "yourName": "Dein Name"
+        "yourName": "Dein Name",
+        "play": "Anhören",
+        "pause": "Pause",
+        "playerError": "Spotify hat das hier nicht abgespielt."
       }
     }
   },

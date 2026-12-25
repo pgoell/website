@@ -432,7 +432,7 @@ button.chip {
   color: var(--dim);
 }
 .song {
-  grid-template-columns: 56px minmax(0, 3fr) minmax(0, 2fr) auto auto;
+  grid-template-columns: 56px minmax(0, 3fr) minmax(0, 2fr) auto auto auto;
 }
 .song .linkButton {
   font: 400 12px / 1.4 var(--mono);
@@ -469,11 +469,7 @@ button.chip {
     font-size: 13px;
   }
   .song .linkButton {
-    grid-row: 1;
     grid-column: 3;
-  }
-  .song .linkButton:first-of-type {
-    grid-row: 2;
   }
 }
 

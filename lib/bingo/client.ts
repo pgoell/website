@@ -110,9 +110,12 @@ export async function sendAction(
   return readJson<RoomView>(res);
 }
 
-export async function spotifyToken(code: string): Promise<string> {
+/** For the host of the room `code`, or without one for an admin on the lists page. */
+export async function spotifyToken(code: string | null): Promise<string> {
   const res = await fetch(
-    `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}/spotify`,
+    code
+      ? `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}/spotify`
+      : "/api/bingo/songs/spotify",
     { cache: "no-store" },
   );
   return (await readJson<TokenResponse>(res)).token;

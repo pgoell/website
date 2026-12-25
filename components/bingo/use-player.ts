@@ -29,10 +29,11 @@ const SDK = "https://sdk.scdn.co/spotify-player.js";
 export type PlayerState = "off" | "connecting" | "ready" | "error";
 
 /**
- * The Spotify player in the host's browser. It only makes this tab a speaker;
- * the server starts the songs on `device`, so the page never names them.
+ * The Spotify player in the browser, which makes this tab a speaker. For the
+ * host of the room `code` the server starts the songs on `device`, so the
+ * page never names them; without a room an admin plays a track with `play`.
  */
-export function usePlayer(code: string) {
+export function usePlayer(code: string | null) {
   const [state, setState] = useState<PlayerState>("off");
   const [device, setDevice] = useState<string | null>(null);
   const [paused, setPaused] = useState(true);
@@ -86,5 +87,25 @@ export function usePlayer(code: string) {
   const wake = useCallback(() => void player.current?.activateElement(), []);
   const toggle = useCallback(() => void player.current?.togglePlay(), []);
 
-  return { state, device, paused, connect, wake, toggle };
+  /** Starts a track here. For the lists page, where the song is no secret. */
+  const play = useCallback(
+    async (track: string) => {
+      if (!device) return;
+      const res = await fetch(
+        `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(device)}`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${await spotifyToken(code)}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ uris: [`spotify:track:${track}`] }),
+        },
+      ).catch(() => null);
+      if (!res?.ok) setState("error");
+    },
+    [code, device],
+  );
+
+  return { state, device, paused, connect, wake, toggle, play };
 }
