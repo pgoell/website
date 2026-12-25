@@ -15,6 +15,7 @@ import {
 
 const PLAYER_KEY_PREFIX = "bingo.player.";
 const NAME_KEY = "bingo.name";
+const VOLUME_KEY = "bingo.volume";
 const CODE_CHARS = new Set(CODE_ALPHABET);
 
 export class BingoApiError extends Error {
@@ -174,6 +175,25 @@ export function savePlayerId(code: string, playerId: string): void {
   if (!isNonEmptyString(playerId)) return;
   try {
     localStorage.setItem(playerKey(code), playerId);
+  } catch {
+    // localStorage unavailable or full
+  }
+}
+
+/** The player's volume, 0 to 1. */
+export function loadVolume(): number {
+  try {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    const volume = raw === null ? Number.NaN : Number(raw);
+    return volume >= 0 && volume <= 1 ? volume : 0.8;
+  } catch {
+    return 0.8;
+  }
+}
+
+export function saveVolume(volume: number): void {
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume));
   } catch {
     // localStorage unavailable or full
   }

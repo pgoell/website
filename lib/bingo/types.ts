@@ -260,6 +260,8 @@ export interface Library {
   songs: LibrarySong[];
   /** Empty for someone who is not an admin. */
   suggestions: Suggestion[];
+  /** The rejected ones, latest first. Also empty for everyone else. */
+  rejected: Suggestion[];
 }
 
 /**
@@ -276,7 +278,9 @@ export interface Library {
  *   song taken off its last list is gone.
  * - `acceptSuggestion`: put suggestion `n` on the list `genre`, with the
  *   title, artist and year as the admin corrected them.
- * - `rejectSuggestion`.
+ * - `rejectSuggestion`: say no. The song is kept as rejected, and nobody
+ *   can suggest it again.
+ * - `restoreSuggestion`: let a rejected one wait again.
  * - `addGenre`: a new, empty list.
  * - `renameGenre`.
  * - `removeGenre`: the list, and the songs that were on no other.
@@ -287,6 +291,7 @@ export type LibraryAction =
   | { type: "listSong"; id: string; genre: string; on: boolean }
   | ({ type: "acceptSuggestion"; n: number; genre: string } & Song)
   | { type: "rejectSuggestion"; n: number }
+  | { type: "restoreSuggestion"; n: number }
   | { type: "addGenre"; name: string }
   | { type: "renameGenre"; id: string; name: string }
   | { type: "removeGenre"; id: string };
@@ -304,7 +309,7 @@ export type SearchResponse = (Song & { id: string })[];
 /**
  * `POST /api/bingo/suggestions`: anyone suggests a Spotify track for a list.
  * Answers `{}`. 409 when it breaks a rule (`rules.ts`), the song is on that
- * list or suggested already, or too many suggestions wait.
+ * list, suggested already or was rejected, or too many suggestions wait.
  */
 export interface SuggestRequest extends Song {
   /** The Spotify track id. */

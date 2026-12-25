@@ -492,7 +492,7 @@
         "keep": "Behalten",
         "link": "Songlisten ansehen und Songs vorschlagen",
         "errors": {
-          "taken": "Das gibt es schon, oder es verstößt gegen eine Regel.",
+          "taken": "Das gibt es schon, wurde abgelehnt oder verstößt gegen eine Regel.",
           "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
           "busy": "Spotify nimmt gerade keine Suchen mehr an. Füg stattdessen den Spotify-Link des Songs ein."
         },
@@ -525,14 +525,17 @@
           "decade": "{decade}er",
           "most": "Meiste Songs:"
         },
-        "linkPlaceholder": "Spotify-Link des Songs"
+        "linkPlaceholder": "Spotify-Link des Songs",
+        "rejected": "Abgelehnte Songs · {count}",
+        "restore": "Zurückholen"
       },
       "player": {
         "label": "Player",
         "play": "Abspielen",
         "pause": "Pause",
         "position": "Stelle im Song",
-        "secret": "Welcher Song ist das?"
+        "secret": "Welcher Song ist das?",
+        "volume": "Lautstärke"
       }
     }
   },

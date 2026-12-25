@@ -24,7 +24,8 @@ export function PlayerBar({
   cover?: string;
 }) {
   const t = useTranslations("games.bingo.player");
-  const { now, toggle, seek } = player;
+  const { now, toggle, seek, volume, changeVolume } = player;
+  const [tuning, setTuning] = useState(false);
   const [at, setAt] = useState(0);
 
   // Spotify tells the position only when something changes; count on from it.
@@ -51,13 +52,48 @@ export function PlayerBar({
       >
         {!cover && "?"}
       </span>
-      <p className={s.playerSong}>
-        <strong>{title}</strong>
-        <span>
-          {artist && `${artist} · `}
-          {clock(at)} / {clock(now.duration)}
-        </span>
-      </p>
+      {tuning ? (
+        <input
+          type="range"
+          className={s.playerVolume}
+          min={0}
+          max={100}
+          value={Math.round(volume * 100)}
+          aria-label={t("volume")}
+          style={{ "--done": `${volume * 100}%` } as React.CSSProperties}
+          onChange={(e) => changeVolume(Number(e.target.value) / 100)}
+        />
+      ) : (
+        <p className={s.playerSong}>
+          <strong>{title}</strong>
+          <span>
+            {artist && `${artist} · `}
+            {clock(at)} / {clock(now.duration)}
+          </span>
+        </p>
+      )}
+      <button
+        type="button"
+        className={s.playerButton}
+        onClick={() => setTuning(!tuning)}
+        aria-label={t("volume")}
+        aria-expanded={tuning}
+        data-on={tuning || undefined}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9v6h4l5 4V5L7 9z" />
+          <path
+            className={s.playerWaves}
+            d={
+              volume === 0
+                ? "M16 9l6 6M22 9l-6 6"
+                : volume < 0.5
+                  ? "M15.5 9a4 4 0 0 1 0 6"
+                  : "M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"
+            }
+          />
+        </svg>
+      </button>
       <button
         type="button"
         className={s.playerButton}

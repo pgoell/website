@@ -257,4 +257,30 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     expect(await suggest(sql, fresh)).toBe(true);
     expect(await suggest(sql, { ...fresh, id: "other2" })).toBe(false);
   });
+
+  it("remembers a rejected song, on every list, until it is put back", async () => {
+    const ask = {
+      id: "no1",
+      title: "Obscure",
+      artist: "Nobody",
+      year: 2001,
+      genre: "pop",
+      by: "Anna",
+    };
+    await suggest(sql, ask);
+    const n = (await readLibrary(sql, true)).suggestions[0]?.n as number;
+    await changeLibrary(sql, { type: "rejectSuggestion", n });
+    const after = await readLibrary(sql, true);
+    expect(after.suggestions).toEqual([]);
+    expect(after.rejected).toEqual([{ ...ask, n }]);
+    expect((await readLibrary(sql, false)).rejected).toEqual([]);
+    expect(await suggest(sql, { ...ask, genre: "rock" })).toBe(false);
+    expect(await suggest(sql, { ...ask, id: "no2" })).toBe(false);
+
+    await changeLibrary(sql, { type: "restoreSuggestion", n });
+    expect((await readLibrary(sql, true)).suggestions).toEqual([{ ...ask, n }]);
+    await changeLibrary(sql, { type: "rejectSuggestion", n });
+    await changeLibrary(sql, { type: "addSong", ...ask });
+    expect((await readLibrary(sql, true)).rejected).toEqual([]);
+  });
 });

@@ -117,6 +117,8 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
     UNIQUE (song_id, genre_id)
   );
   `,
+  // A rejected suggestion stays, so nobody suggests the song again.
+  "ALTER TABLE bingo.suggestion ADD COLUMN rejected_at timestamptz;",
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

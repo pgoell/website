@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { spotifyToken } from "@/lib/bingo/client";
+import { loadVolume, saveVolume, spotifyToken } from "@/lib/bingo/client";
 
 // The parts of Spotify's Web Playback SDK this page uses.
 interface Player {
@@ -11,6 +11,7 @@ interface Player {
   activateElement(): Promise<void>;
   togglePlay(): Promise<void>;
   seek(ms: number): Promise<void>;
+  setVolume(volume: number): Promise<void>;
 }
 interface SdkState {
   paused: boolean;
@@ -61,7 +62,10 @@ export function usePlayer(code: string | null) {
   const [state, setState] = useState<PlayerState>("off");
   const [device, setDevice] = useState<string | null>(null);
   const [now, setNow] = useState<NowPlaying | null>(null);
+  const [volume, setVolume] = useState(0.8);
   const player = useRef<Player | null>(null);
+
+  useEffect(() => setVolume(loadVolume()), []);
 
   useEffect(() => () => player.current?.disconnect(), []);
 
@@ -75,7 +79,7 @@ export function usePlayer(code: string | null) {
         getOAuthToken: (give) => {
           spotifyToken(code).then(give, () => setState("error"));
         },
-        volume: 0.8,
+        volume: loadVolume(),
       });
       made.addListener("ready", ({ device_id }: { device_id: string }) => {
         setDevice(device_id);
@@ -125,6 +129,13 @@ export function usePlayer(code: string | null) {
   const toggle = useCallback(() => void player.current?.togglePlay(), []);
   const seek = useCallback((ms: number) => void player.current?.seek(ms), []);
 
+  /** 0 to 1, kept for next time. iPhones leave it to their own buttons. */
+  const changeVolume = useCallback((to: number) => {
+    setVolume(to);
+    saveVolume(to);
+    void player.current?.setVolume(to);
+  }, []);
+
   /** Starts a track here. For the lists page, where the song is no secret. */
   const play = useCallback(
     async (track: string) => {
@@ -145,5 +156,16 @@ export function usePlayer(code: string | null) {
     [code, device],
   );
 
-  return { state, device, now, connect, wake, toggle, seek, play };
+  return {
+    state,
+    device,
+    now,
+    volume,
+    connect,
+    wake,
+    toggle,
+    seek,
+    changeVolume,
+    play,
+  };
 }
