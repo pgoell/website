@@ -73,6 +73,16 @@ function Listen({ id, now, onListen }: Listening & { id: string }) {
  * One song of the list `here`: its year, title and artist are typed over and
  * kept on leaving, and "Lists" opens the lists it is on.
  */
+/** How many got the song in the games so far, which makes it easy or hard. */
+function Got({ song }: { song: LibrarySong }) {
+  const t = useTranslations("games.bingo.library");
+  return song.asked > 0 ? (
+    <span className={s.note}>
+      {t("got", { got: song.got, asked: song.asked })}
+    </span>
+  ) : null;
+}
+
 function SongRow({
   song,
   here,
@@ -124,6 +134,7 @@ function SongRow({
         onBlur={(e) => keep({ year: Number(e.target.value) })}
       />
       <span className={s.rowActions}>
+        <Got song={song} />
         <Listen id={song.id} {...listening} />
         <button
           type="button"
@@ -694,6 +705,7 @@ export function SongLibrary() {
                   <span className={s.cell}>{song.artist}</span>
                   <span className={s.cell}>{song.title}</span>
                   <span className={s.cell}>{song.year}</span>
+                  <Got song={song} />
                 </li>
               ),
             )}

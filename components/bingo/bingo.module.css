@@ -795,6 +795,172 @@ button.chip {
   }
 }
 
+/* ---------- a year or a decade in taps ---------- */
+.pad {
+  display: grid;
+  gap: 12px;
+}
+.padDecades,
+.padYears {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.padYears {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.pad button {
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid var(--faint);
+  background: none;
+  font: 600 20px / 1 var(--hud);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.pad button[data-on] {
+  border-color: var(--af);
+  background: var(--af);
+  color: #050606;
+}
+.pad button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* ---------- the joker ---------- */
+.swap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.swap button {
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 2px solid var(--c);
+  background: none;
+  font: 600 16px / 1.1 var(--hud);
+  cursor: pointer;
+}
+.swap button:hover {
+  background: var(--c);
+  color: #050606;
+}
+.players .name .jokerTag {
+  color: var(--sony);
+}
+
+/* ---------- one square short ---------- */
+.near {
+  display: grid;
+  gap: 1px;
+}
+.near li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 9px 12px;
+  background: var(--sony);
+  color: #050606;
+  animation: near 0.5s ease-out;
+}
+.near strong {
+  margin-right: auto;
+  font: 600 18px / 1.1 var(--hud);
+  letter-spacing: 0.02em;
+}
+.near span {
+  padding: 4px 7px;
+  background: #050606;
+  color: var(--c);
+  font: 700 11px / 1 var(--mono);
+}
+@keyframes near {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* ---------- the bingo ---------- */
+.game .party {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px;
+  border: 0;
+  background: rgba(5, 6, 6, 0.88);
+  cursor: pointer;
+  animation: appear 0.25s;
+}
+.partyText {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  text-align: center;
+  font-size: clamp(15px, 2vw, 40px);
+}
+.partyText b {
+  color: var(--af);
+  font: 700 clamp(88px, 20vw, 420px) / 0.9 var(--hud);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  animation: slam 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.partyText strong {
+  font: 600 clamp(32px, 5vw, 110px) / 1.05 var(--hud);
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+}
+.confetti i {
+  position: absolute;
+  top: -5%;
+  width: clamp(9px, 1vw, 20px);
+  aspect-ratio: 1;
+  background: var(--c);
+  animation: fall 3s linear infinite;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes fall {
+  to {
+    transform: translate(6vw, 112vh) rotate(900deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .partyText b,
+  .near li {
+    animation: none;
+  }
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 20px;
+}
+
 /* ---------- wide screens: the dial beside the card ---------- */
 @media (min-width: 900px) {
   .game[data-playing] {
@@ -817,4 +983,61 @@ button.chip {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+/* ---------- phones: one screen for each moment ---------- */
+@media (max-width: 899px) {
+  .game[data-playing] {
+    gap: 18px;
+    /* Tall enough to scroll the page's header away, however little it shows. */
+    min-height: 100dvh;
+    padding-bottom: 96px;
+    scroll-margin-top: 80px;
+  }
+  .game[data-playing]:has(.player) {
+    padding-bottom: 180px;
+  }
+  /* Out of sight but still laid out, so its next turn is animated. */
+  .game[data-playing]:not([data-moment="turn"]) .wheel {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .game[data-playing]:not([data-moment="wait"]) .key,
+  .game:is([data-moment="turn"], [data-moment="listen"], [data-moment="reveal"])
+    .mine {
+    display: none;
+  }
+  .game[data-moment="mark"] .readout {
+    display: none;
+  }
+  .readout {
+    position: relative;
+    min-height: 0;
+  }
+  /* Beside the words: the keys below it must not move as it starts. */
+  .readout .countdown {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    font-size: 56px;
+    transform: translateY(-50%);
+  }
+  .readout strong {
+    font-size: 28px;
+  }
+  .main[data-asked] .section {
+    order: -1;
+  }
+  .dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(5, 6, 6, 0.94);
+    border-top: 1px solid var(--line);
+  }
+  .game:has(.player) .dock {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
 }

@@ -394,3 +394,24 @@
   color: var(--dim);
   font: 400 calc(var(--u) * 1.1) / 1.2 var(--mono);
 }
+
+/* ---------- one square short ---------- */
+.near ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.6);
+}
+.near li {
+  gap: calc(var(--u) * 0.8);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1);
+}
+.near:empty {
+  display: none;
+}
+.near li strong {
+  font-size: calc(var(--u) * 1.7);
+}
+.near li span {
+  padding: 0.35em 0.6em;
+  font-size: calc(var(--u) * 1);
+}

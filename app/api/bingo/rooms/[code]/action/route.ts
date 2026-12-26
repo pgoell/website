@@ -18,7 +18,10 @@ const REFUSED = {
 
 // Starts a track on the player in the host's browser. The server does it, so
 // the page never learns which song it is.
-async function play(device: string, song: string): Promise<boolean> {
+async function play(
+  device: string,
+  song: { id: string; startMs: number },
+): Promise<boolean> {
   const token = await accessToken();
   if (!token) return false;
   const res = await fetch(
@@ -29,14 +32,17 @@ async function play(device: string, song: string): Promise<boolean> {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ uris: [`spotify:track:${song}`] }),
+      body: JSON.stringify({
+        uris: [`spotify:track:${song.id}`],
+        position_ms: song.startMs,
+      }),
     },
   );
   if (!res.ok) console.error(`Spotify play failed: ${res.status}`);
   return res.ok;
 }
 
-// Start, spin, reveal, mark or pick genres. Answers the room as the asker sees it: the marking
+// Does one action (`Action` in types.ts). Answers the room as the asker sees it: the marking
 // player, or for the host's start and spin the `player` in the query, as in GET.
 export async function POST(
   req: Request,
@@ -57,10 +63,10 @@ export async function POST(
     const [status, error] = REFUSED[refusal];
     return NextResponse.json({ error }, { status, headers: NO_STORE });
   }
-  if (action.type === "spin" && action.device) {
+  if (action.type === "play") {
     const song = await songToPlay(sql, code);
     if (!song || !(await play(action.device, song))) {
-      await dropSong(sql, code);
+      if (song) await dropSong(sql, code, song.id);
       return NextResponse.json(
         { error: "player" },
         { status: 502, headers: NO_STORE },

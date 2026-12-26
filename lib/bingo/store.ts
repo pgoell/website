@@ -4,12 +4,14 @@
  * as in schema.ts.
  */
 
-import type { Sql } from "postgres";
-import { isRight } from "./answer";
-import { dealCard, hasBingo, mayMark, roomCode } from "./card";
+import type { Sql, TransactionSql } from "postgres";
+import { isRight, yearOf } from "./answer";
+import { dealCard, hasBingo, mayMark, needs, roomCode } from "./card";
+import { type Candidate, drawSong } from "./draw";
 import {
   type Action,
   type Appeal,
+  CATEGORY,
   type Card,
   COLORS,
   COUNTDOWN_MS,
@@ -21,6 +23,8 @@ import {
   PLAYERS_MAX,
   type RoomGenre,
   type RoomView,
+  RULES,
+  type Rules,
   type Song,
   type Spin,
   type Vote,
@@ -37,6 +41,7 @@ type RoomRow = {
   spin_color: Color | null;
   genres: string[];
   decades: Decades;
+  rules: Partial<Rules>;
   song_id: string | null;
   /** The song of the spin, from the lists. */
   title: string | null;
@@ -68,9 +73,14 @@ type PlayerRow = {
   appeal: { spin: number; votes: Record<string, Vote> } | null;
   wins: number;
   won_round: number | null;
+  joker: { round: number; spin: number; color: Color } | null;
 };
 
 const ROOM_HOURS = 24;
+
+/** A random start is this far in, in milliseconds: past the intro, with room
+ * for the rest of even a short song. */
+const RANDOM_START = [20_000, 80_000] as const;
 
 /**
  * Whether `song` is on a list `room` plays from, in a decade that list plays:
@@ -85,7 +95,7 @@ const FITS = `EXISTS (
 
 /** A room with the song of its spin beside it. */
 const ROOM = `
-  SELECT code, host_email, phase, spin_n, spin_color, genres, decades,
+  SELECT code, host_email, phase, spin_n, spin_color, genres, decades, rules,
     song_id, played, round, won_spin, heard,
     coalesce(reveal_at <= now(), false) AS revealed,
     CASE WHEN reveal_at > now()
@@ -100,6 +110,22 @@ const songOf = (room: RoomRow): Song | null =>
 
 const spinOf = (room: RoomRow): Spin | null =>
   room.spin_color ? { n: room.spin_n, color: room.spin_color } : null;
+
+const rulesOf = (room: RoomRow): Rules => ({ ...RULES, ...room.rules });
+
+/** The colour this player guesses and marks: the spin's, or their joker's. */
+const colorOf = (room: RoomRow, player: PlayerRow): Color | null =>
+  room.spin_color && player.joker?.spin === room.spin_n
+    ? player.joker.color
+    : room.spin_color;
+
+/** Whether the player may swap the colour of this spin now. */
+const mayJoke = (room: RoomRow, player: PlayerRow): boolean =>
+  rulesOf(room).joker &&
+  room.phase === "playing" &&
+  room.spin_color !== null &&
+  player.joker?.round !== room.round &&
+  (room.song_id ? hidden(room) : player.marked_spin !== room.spin_n);
 
 /** A spin whose song still plays unnamed: nobody marks yet. */
 const hidden = (room: RoomRow): boolean =>
@@ -139,22 +165,62 @@ function appealOf(
 }
 
 /**
- * Whether the guess counts, once the song shows: the host's ruling first,
+ * Whether the guess is right, once the song shows: the host's ruling first,
  * then a decided appeal, then the checker.
  */
-function rightOf(
+function judged(
   room: RoomRow,
   player: PlayerRow,
   players: PlayerRow[],
 ): boolean | null {
   const song = room.revealed ? songOf(room) : null;
   const guess = guessOf(room, player);
-  if (!song || !room.spin_color) return null;
+  const color = colorOf(room, player);
+  if (!song || !color) return null;
   if (player.ruling !== null) return player.ruling;
   const appeal = appealOf(room, player, players)?.state;
   if (appeal === "granted") return true;
-  return guess !== null && isRight(room.spin_color, guess, song);
+  return guess !== null && isRight(color, guess, song);
 }
+
+/**
+ * Whether the player gets the square for being nearest: nobody who had to
+ * name the exact year has it. A tie goes to all of them.
+ */
+function isClosest(
+  room: RoomRow,
+  player: PlayerRow,
+  players: PlayerRow[],
+): boolean {
+  if (!rulesOf(room).closest || !room.revealed) return false;
+  const rivals = players.filter((p) => {
+    const color = colorOf(room, p);
+    return color && CATEGORY[color] === "year";
+  });
+  if (rivals.some((p) => judged(room, p, players))) return false;
+  const off = (p: PlayerRow): number => {
+    const year = yearOf(guessOf(room, p) ?? "");
+    // The host said no to this one.
+    return year === null || room.year === null || p.ruling === false
+      ? Number.POSITIVE_INFINITY
+      : Math.abs(year - room.year);
+  };
+  return (
+    rivals.includes(player) &&
+    Number.isFinite(off(player)) &&
+    off(player) === Math.min(...rivals.map(off))
+  );
+}
+
+/** Whether the player may mark for this spin's song, once it shows. */
+const rightOf = (
+  room: RoomRow,
+  player: PlayerRow,
+  players: PlayerRow[],
+): boolean | null =>
+  judged(room, player, players) === false
+    ? isClosest(room, player, players)
+    : judged(room, player, players);
 
 /** Whether the player got this spin: a right guess, or without music a mark. */
 const gotIt = (
@@ -181,6 +247,25 @@ const heardBy = (room: RoomRow, players: PlayerRow[]): RoomRow["heard"] =>
             .map((p) => p.id),
         },
       ];
+
+/** Counts who got the song of a spin that ends now, for its difficulty. */
+async function settle(
+  tx: TransactionSql,
+  room: RoomRow,
+  players: PlayerRow[],
+): Promise<void> {
+  if (!room.revealed || !songOf(room)) return;
+  for (const color of COLORS) {
+    const asked = players.filter((p) => colorOf(room, p) === color);
+    if (asked.length === 0) continue;
+    const got = asked.filter((p) => judged(room, p, players)).length;
+    await tx`
+      INSERT INTO bingo.result (song_id, color, asked, got)
+      VALUES (${room.song_id}, ${color}, ${asked.length}, ${got})
+      ON CONFLICT (song_id, color) DO UPDATE
+      SET asked = result.asked + excluded.asked, got = result.got + excluded.got`;
+  }
+}
 
 /** Opens a room for the signed-in host and answers its code. */
 export async function createRoom(sql: Sql, hostEmail: string): Promise<string> {
@@ -233,7 +318,7 @@ export async function viewRoom(
   if (!room) return null;
   const players = await sql<PlayerRow[]>`
     SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling,
-      appeal, wins, won_round
+      appeal, wins, won_round, joker
     FROM bingo.player
     WHERE room_code = ${code} ORDER BY joined_at, id`;
   // A list without a song has nothing to play.
@@ -244,8 +329,13 @@ export async function viewRoom(
     JOIN bingo.song_genre ON genre_id = genre.id
     JOIN bingo.song ON song.id = song_id
     GROUP BY genre.id ORDER BY genre.created_at, genre.id`;
-  const [fitting] = await sql<{ songs: number }[]>`
-    SELECT count(*)::int AS songs FROM bingo.song, bingo.room
+  const [fitting] = await sql<{ songs: number; fresh: number }[]>`
+    SELECT count(*)::int AS songs,
+      (count(*) FILTER (WHERE NOT EXISTS (
+        SELECT 1 FROM bingo.host_song AS had
+        WHERE had.host_email = room.host_email AND had.song_id = song.id
+      )))::int AS fresh
+    FROM bingo.song, bingo.room
     WHERE code = ${code} AND ${sql.unsafe(FITS)}`;
   const spin = spinOf(room);
   const mine = players.find((p) => p.id === playerId);
@@ -265,6 +355,10 @@ export async function viewRoom(
       answered: hidden(room) && guessOf(room, p) !== null,
       answer: room.song_id && room.revealed ? guessOf(room, p) : null,
       right: rightOf(room, p, players),
+      closest:
+        judged(room, p, players) === false && isClosest(room, p, players),
+      joker: p.joker?.spin === room.spin_n ? colorOf(room, p) : null,
+      needs: p.card && p.marks ? needs(p.card, p.marks) : [],
       appeal: appealOf(room, p, players, mine),
     })),
     spin,
@@ -273,7 +367,9 @@ export async function viewRoom(
     genreList: [...genreList],
     genres: room.genres.length > 0 ? room.genres : genreList.map((g) => g.id),
     decades: room.decades,
+    rules: rulesOf(room),
     songs: fitting?.songs ?? 0,
+    fresh: fitting?.fresh ?? 0,
     me:
       mine?.card && mine.marks
         ? {
@@ -285,6 +381,8 @@ export async function viewRoom(
               !hidden(room) &&
               rightOf(room, mine, players) !== false &&
               mine.marked_spin !== spin.n,
+            color: colorOf(room, mine),
+            joker: mayJoke(room, mine),
             answer: room.song_id ? guessOf(room, mine) : null,
           }
         : null,
@@ -322,7 +420,7 @@ export async function act(
 
     const players = await tx<PlayerRow[]>`
       SELECT id, name, card, marks, marked_spin, answer, answer_spin, ruling,
-      appeal, wins, won_round
+      appeal, wins, won_round, joker
       FROM bingo.player
       WHERE room_code = ${code} ORDER BY joined_at, id FOR UPDATE`;
 
@@ -336,6 +434,7 @@ export async function act(
             marked_spin = NULL
           WHERE id = ${id}`;
       }
+      await settle(tx, room, players);
       await tx`
         UPDATE bingo.room
         SET phase = 'playing', spin_color = NULL, song_id = NULL,
@@ -347,12 +446,14 @@ export async function act(
 
     if (action.type === "close") {
       if (!host) return "forbidden";
+      await settle(tx, room, players);
       await tx`DELETE FROM bingo.room WHERE code = ${code}`;
       return null;
     }
 
     if (action.type === "lobby") {
       if (!host) return "forbidden";
+      await settle(tx, room, players);
       if (action.keep)
         await tx`
           UPDATE bingo.player SET card = NULL, marks = NULL, marked_spin = NULL
@@ -372,6 +473,14 @@ export async function act(
       if (!host) return "forbidden";
       await tx`
         UPDATE bingo.room SET decades = ${tx.json({ ...action.decades })}
+        WHERE code = ${code}`;
+      return null;
+    }
+
+    if (action.type === "rules") {
+      if (!host) return "forbidden";
+      await tx`
+        UPDATE bingo.room SET rules = ${tx.json({ ...action.rules })}
         WHERE code = ${code}`;
       return null;
     }
@@ -396,24 +505,46 @@ export async function act(
       if (!host) return "forbidden";
       if (room.phase !== "playing") return "refused";
       const color = COLORS[Math.floor(Math.random() * COLORS.length)] as Color;
-      // A song of the chosen lists and decades the room has not heard; once
-      // all have played, any of them.
-      const [drawn] = action.device
-        ? await tx<{ id: string }[]>`
-            SELECT id FROM bingo.song, bingo.room
-            WHERE code = ${code} AND ${tx.unsafe(FITS)}
-            ORDER BY id = ANY(${room.played}), random() LIMIT 1`
-        : [];
-      const song = drawn?.id ?? null;
+      await settle(tx, room, players);
+      const rules = rulesOf(room);
+      const song = action.music
+        ? drawSong(
+            await tx<Candidate[]>`
+              SELECT id, artist, year, id = ANY(${room.played}) AS played,
+                (SELECT to_char(played_at, 'YYYY-MM-DD') FROM bingo.host_song
+                  WHERE host_email = room.host_email AND song_id = id) AS last,
+                (SELECT coalesce(json_agg(result), '[]') FROM bingo.result
+                  WHERE song_id = id) AS results
+              FROM bingo.song, bingo.room
+              WHERE code = ${code} AND ${tx.unsafe(FITS)}`,
+            rules.level,
+          )
+        : null;
+      const [from, to] = RANDOM_START;
+      const startMs =
+        rules.start === "random"
+          ? Math.floor(from + Math.random() * (to - from))
+          : 0;
+      if (song)
+        await tx`
+          INSERT INTO bingo.host_song (host_email, song_id)
+          VALUES (${room.host_email}, ${song})
+          ON CONFLICT (host_email, song_id) DO UPDATE SET played_at = now()`;
       await tx`
         UPDATE bingo.room
         SET spin_n = spin_n + 1, spin_color = ${color}, song_id = ${song},
-          reveal_at = NULL,
+          reveal_at = NULL, start_ms = ${startMs},
           played = ${tx.json(song ? [...room.played, song] : room.played)},
           heard = ${tx.json(heardBy(room, players))}
         WHERE code = ${code}`;
       await tx`UPDATE bingo.player SET ruling = NULL WHERE room_code = ${code}`;
       return null;
+    }
+
+    // The route starts it.
+    if (action.type === "play") {
+      if (!host) return "forbidden";
+      return hidden(room) ? null : "refused";
     }
 
     if (action.type === "kick") {
@@ -468,6 +599,20 @@ export async function act(
       return null;
     }
 
+    if (action.type === "joker") {
+      if (!mayJoke(room, me) || action.color === room.spin_color)
+        return "refused";
+      const joker = {
+        round: room.round,
+        spin: room.spin_n,
+        color: action.color,
+      };
+      await tx`
+        UPDATE bingo.player SET joker = ${tx.json(joker)}, answer_spin = NULL
+        WHERE id = ${me.id}`;
+      return null;
+    }
+
     if (action.type === "answer") {
       if (!hidden(room)) return "refused";
       await tx`
@@ -500,13 +645,21 @@ export async function act(
       return null;
     }
 
+    const color = colorOf(room, me);
     if (
       room.phase !== "playing" ||
       hidden(room) ||
+      !color ||
       rightOf(room, me, players) === false ||
       !me.card ||
       !me.marks ||
-      !mayMark(me.card, me.marks, me.marked_spin, spinOf(room), action.cell)
+      !mayMark(
+        me.card,
+        me.marks,
+        me.marked_spin,
+        { n: room.spin_n, color },
+        action.cell,
+      )
     )
       return "refused";
     const marks = me.marks.map((m, i) => m || i === action.cell);
@@ -533,15 +686,31 @@ export async function act(
 export async function songToPlay(
   sql: Sql,
   code: string,
-): Promise<string | null> {
-  const [room] = await sql<{ song_id: string | null }[]>`
-    SELECT song_id FROM bingo.room WHERE code = ${code}`;
-  return room?.song_id ?? null;
+): Promise<{ id: string; startMs: number } | null> {
+  const [room] = await sql<{ id: string | null; startMs: number }[]>`
+    SELECT song_id AS id, start_ms AS "startMs"
+    FROM bingo.room WHERE code = ${code}`;
+  return room?.id ? { id: room.id, startMs: room.startMs } : null;
 }
 
-/** The song did not start: the spin stays, as a colour only. */
-export async function dropSong(sql: Sql, code: string): Promise<void> {
-  await sql`UPDATE bingo.room SET song_id = NULL WHERE code = ${code}`;
+/**
+ * The song did not start: the spin stays, as a colour only, and the host has
+ * not heard it. Once someone has guessed it did start before, so it stays.
+ */
+export async function dropSong(
+  sql: Sql,
+  code: string,
+  song: string,
+): Promise<void> {
+  await sql`
+    WITH dropped AS (
+      UPDATE bingo.room SET song_id = NULL
+      WHERE code = ${code} AND song_id = ${song} AND NOT EXISTS (
+        SELECT 1 FROM bingo.player
+        WHERE room_code = code AND answer_spin = spin_n)
+      RETURNING host_email)
+    DELETE FROM bingo.host_song USING dropped
+    WHERE host_song.host_email = dropped.host_email AND song_id = ${song}`;
 }
 
 /** Whether this signed-in person opened the room. */

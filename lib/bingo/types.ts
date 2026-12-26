@@ -65,6 +65,32 @@ export interface RoomGenre extends Genre {
   decades: number[];
 }
 
+export const STARTS = ["beginning", "random"] as const;
+/** Seconds a song plays before the reveal; 0 is as long as it takes. */
+export const CLIPS = [0, 10, 5, 2] as const;
+export const LEVELS = ["mixed", "easy", "hard"] as const;
+export type Level = (typeof LEVELS)[number];
+
+/** How a room plays, as the host sets it. */
+export interface Rules {
+  /** Where in the song it starts. */
+  start: (typeof STARTS)[number];
+  clip: (typeof CLIPS)[number];
+  /** Which songs, by how often people got them right so far. */
+  level: Level;
+  /** When nobody has the exact year, the nearest guess counts. */
+  closest: boolean;
+  /** Once a round each player may guess another colour than the spin's. */
+  joker: boolean;
+}
+export const RULES: Rules = {
+  start: "beginning",
+  clip: 0,
+  level: "mixed",
+  closest: false,
+  joker: false,
+};
+
 export type Phase = "lobby" | "playing";
 
 /** The spin everyone sees. `n` counts up, so a new spin is a new `n`. */
@@ -111,9 +137,16 @@ export interface PlayerView {
   answer: string | null;
   /**
    * Whether the guess is right, once the song is revealed: the host's
-   * ruling, else a decided appeal, else the checker's verdict.
+   * ruling, else a decided appeal, else the checker's verdict, else being
+   * nearest to the exact year where that counts.
    */
   right: boolean | null;
+  /** It is right only because nobody was nearer to the year. */
+  closest: boolean;
+  /** The colour they swapped this spin's for, with their joker. */
+  joker: Color | null;
+  /** One square short of a bingo: the colours that would bring it. */
+  needs: Color[];
   /** Their appeal against the checker for this spin. */
   appeal: Appeal | null;
 }
@@ -127,6 +160,10 @@ export interface MyCard {
    * guess, and once they marked a square for it.
    */
   canMark: boolean;
+  /** The colour they guess and mark for this spin, joker included. */
+  color: Color | null;
+  /** They may play their joker on this spin. */
+  joker: boolean;
   /** Their own guess for the song of this spin. */
   answer: string | null;
 }
@@ -174,8 +211,11 @@ export interface RoomView {
   genreList: RoomGenre[];
   genres: string[];
   decades: Decades;
+  rules: Rules;
   /** How many songs fit the chosen lists and decades. */
   songs: number;
+  /** How many of those the host has not played yet, in any room. */
+  fresh: number;
   me: MyCard | null;
   tv: TvView | null;
 }
@@ -214,11 +254,18 @@ export interface JoinResponse {
  *   does.
  * - `genres` (host): the genres to play from, at least one.
  * - `decades` (host): the decades to play from, for all lists and per list.
- * - `spin` (host, while playing): pick a colour at random. With `device`, the
- *   id of the Spotify player in the host's browser, also pick a song of the
- *   chosen genres and decades that has not played in this room and start it
- *   there. 502
- *   when Spotify does not start it; the spin stands, without a song.
+ * - `rules` (host): how the room plays.
+ * - `spin` (host, while playing): pick a colour at random. With `music` also
+ *   pick a song of the chosen genres and decades, one the host has not played
+ *   before while there are any (`draw.ts`).
+ * - `play` (host, while the song is hidden): start it on `device`, the id of
+ *   the Spotify player in the host's browser, from the point it was given.
+ *   Sent when the dial rests, and again to hear it once more. 502 when Spotify
+ *   does not start it; before the first guess the spin then stands without a
+ *   song.
+ * - `joker` (a player, once a round, where the rules have it and the song is
+ *   hidden, or without a song before they mark): guess `color` instead of the
+ *   colour of the spin. A guess already sent is gone.
  * - `answer` (a player, while the song is hidden): their guess, which they
  *   may change until the reveal. The last player's guess starts the
  *   countdown.
@@ -246,7 +293,10 @@ export type Action =
   | { type: "close" }
   | { type: "genres"; genres: string[] }
   | { type: "decades"; decades: Decades }
-  | { type: "spin"; device?: string }
+  | { type: "rules"; rules: Rules }
+  | { type: "spin"; music: boolean }
+  | { type: "play"; device: string }
+  | { type: "joker"; player: string; color: Color }
   | { type: "reveal" }
   | { type: "answer"; player: string; text: string }
   | { type: "judge"; seat: number; right: boolean }
@@ -276,6 +326,9 @@ export interface LibrarySong extends Song {
   id: string;
   /** The lists it is on, at least one. */
   genres: string[];
+  /** How many players had to guess it in a game, and how many got it. */
+  asked: number;
+  got: number;
 }
 
 /** A song someone wants on a list, waiting for an admin. */

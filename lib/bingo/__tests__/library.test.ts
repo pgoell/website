@@ -241,6 +241,8 @@ describe.skipIf(!url)("the song lists in Postgres", () => {
     const after = await readLibrary(sql, true);
     expect(after.suggestions).toEqual([]);
     expect(after.songs.find((s) => s.id === "newtrack2")).toEqual({
+      asked: 0,
+      got: 0,
       id: "newtrack2",
       title: "Herzbeben",
       artist: "Helene Fischer",
