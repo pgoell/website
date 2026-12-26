@@ -3,6 +3,7 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   type CreateResponse,
+  type HostPlaylist,
   type JoinResponse,
   type Library,
   type LibraryAction,
@@ -112,6 +113,43 @@ export async function sendAction(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(action),
     },
+  );
+  return readJson<RoomView>(res);
+}
+
+export async function listHostPlaylists(code: string): Promise<HostPlaylist[]> {
+  const res = await fetch(
+    `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}/playlist`,
+    { cache: "no-store" },
+  );
+  return readJson<HostPlaylist[]>(res);
+}
+
+export async function loadRoomPlaylist(
+  code: string,
+  url: string,
+  playerId?: string | null,
+): Promise<RoomView> {
+  const params = playerId ? `?player=${encodeURIComponent(playerId)}` : "";
+  const res = await fetch(
+    `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}/playlist${params}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    },
+  );
+  return readJson<RoomView>(res);
+}
+
+export async function clearRoomPlaylist(
+  code: string,
+  playerId?: string | null,
+): Promise<RoomView> {
+  const params = playerId ? `?player=${encodeURIComponent(playerId)}` : "";
+  const res = await fetch(
+    `/api/bingo/rooms/${encodeURIComponent(code.toUpperCase())}/playlist${params}`,
+    { method: "DELETE" },
   );
   return readJson<RoomView>(res);
 }

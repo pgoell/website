@@ -555,6 +555,31 @@
           "yours": "Du suchst die Liste für den nächsten Song aus",
           "waiting": "{name} sucht die Liste für den nächsten Song aus.",
           "picked": "{name} will für den nächsten Song: {list}"
+        },
+        "playlist": {
+          "source": "Songs aus",
+          "ourLists": "Unseren Listen",
+          "spotifyPlaylist": "Spotify-Playlist",
+          "label": "Playlist",
+          "linkLabel": "Link zur Spotify-Playlist",
+          "placeholder": "https://open.spotify.com/playlist/…",
+          "load": "Laden",
+          "loading": "Lade…",
+          "yours": "Deine Spotify-Playlists",
+          "showMore": "Mehr zeigen (noch {count})",
+          "hint": "Füg einen Spotify-Playlist-Link ein oder wähl eine deiner eigenen. Spotifys eigene Playlists sind gesperrt — kopier sie vorher in eine eigene Playlist.",
+          "knownSome": "{known} von {total} kennen unsere Listen; die übrigen nutzen das Albumjahr von Spotify.",
+          "knownNone": "Die Jahre kommen von den Spotify-Alben. Einspruch und dein Urteil gelten weiter.",
+          "spotifyYear": "Albumjahr laut Spotify",
+          "errors": {
+            "badLink": "Füg einen Link zu einer Spotify-Playlist ein.",
+            "notFound": "Spotify hat diese Playlist nicht geöffnet. Spotifys eigene Playlists sind gesperrt — kopier die Songs in eine eigene Playlist.",
+            "private": "Diese Playlist ist privat. Stell sie auf öffentlich oder erneuere die Spotify-Anmeldung.",
+            "empty": "In dieser Playlist gibt es keine abspielbaren Songs.",
+            "busy": "Spotify bittet um eine Pause. Versuch es gleich noch einmal.",
+            "noSpotify": "Spotify ist auf diesem Server nicht eingerichtet.",
+            "failed": "Die Playlist ließ sich nicht laden. Versuch es noch einmal."
+          }
         }
       },
       "library": {

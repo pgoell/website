@@ -18,8 +18,10 @@ import {
   dropSong,
   isHost,
   joinRoom,
+  knownSongs,
   lacksCover,
   saveCover,
+  setPlaylist,
   songToPlay as trackToPlay,
   viewRoom,
 } from "../store";
@@ -139,6 +141,8 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       })),
       genres: GENRES.map((g) => g.id),
       decades: { all: [], lists: {} },
+      playlist: null,
+      spotifyYear: false,
       rules: RULES,
       songs: list.length,
       fresh: list.length,
@@ -1109,5 +1113,116 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     await act(sql, code, { type: "start" }, HOST);
     await new Promise((done) => setTimeout(done, 100));
     expect(heard).toHaveLength(3);
+  });
+
+  it("plays from a Spotify playlist instead of our lists", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    const playlist = {
+      id: "3cEYpjA9oz9GiPac4AsH4n",
+      name: "Party Mix",
+      songs: [
+        {
+          id: "playlistTrack111111111",
+          title: "Unknown Gem",
+          artist: "The Band",
+          year: 1984,
+          cover: "https://i.scdn.co/image/gem",
+          known: false,
+        },
+        {
+          id: "playlistTrack222222222",
+          title: "Curated Hit",
+          artist: "Famous Act",
+          year: 1999,
+          cover: "https://i.scdn.co/image/hit",
+          known: true,
+        },
+      ],
+    };
+
+    expect(await knownSongs(sql)).toHaveLength(list.length);
+    expect(await setPlaylist(sql, "ZZZZ", playlist, HOST)).toBe("missing");
+    expect(await setPlaylist(sql, code, playlist, "ana@x.de")).toBe(
+      "forbidden",
+    );
+    expect(await setPlaylist(sql, code, playlist, HOST)).toBeNull();
+
+    const lobby = await view(ana);
+    expect(lobby.playlist).toEqual({
+      id: playlist.id,
+      name: "Party Mix",
+      decades: [1980, 1990],
+      known: 1,
+      total: 2,
+    });
+    expect(lobby.songs).toBe(2);
+    expect(lobby.fresh).toBe(2);
+    // Track titles stay hidden until spun and revealed.
+    expect(JSON.stringify(lobby)).not.toContain("Unknown Gem");
+
+    // Decade filter applies to the playlist, and pick stays off.
+    await rules({ closest: true, pick: true });
+    await act(
+      sql,
+      code,
+      { type: "decades", decades: { all: [1980], lists: {} } },
+      HOST,
+    );
+    expect((await view(ana)).songs).toBe(1);
+    expect((await view(ana)).fresh).toBe(1);
+
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
+    await sql`UPDATE bingo.room SET spin_color = 'pink' WHERE code = ${code}`;
+    expect(await songToPlay(sql, code)).toBe("playlistTrack111111111");
+    expect((await view(ana)).fresh).toBe(0);
+    expect((await view(ana)).spotifyYear).toBe(false);
+    expect(await coverOf(sql, code)).toBeNull();
+
+    // Closest year works against the playlist track's year, and no FK error on settle.
+    await answer(ana, 1986);
+    await answer(ben, 1995);
+    await pass();
+    const revealed = await view(ana);
+    expect(revealed.song).toEqual({
+      title: "Unknown Gem",
+      artist: "The Band",
+      year: 1984,
+    });
+    expect(revealed.spotifyYear).toBe(true);
+    expect(revealed.cover).toBe(`/api/bingo/rooms/${code}/cover?spin=1`);
+    expect(await coverOf(sql, code)).toBe("https://i.scdn.co/image/gem");
+    expect(revealed.pick).toBeNull();
+    expect(revealed.players.map((p) => [p.right, p.closest])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+
+    // Switching back to our lists keeps the revealed spin intact and restores lists.
+    expect(await setPlaylist(sql, code, null, HOST)).toBeNull();
+    const back = await view(ana);
+    expect(back.playlist).toBeNull();
+    expect(back.song).toEqual({
+      title: "Unknown Gem",
+      artist: "The Band",
+      year: 1984,
+    });
+    expect(back.songs).toBe(list.length);
+
+    // Settling a playlist spin does not pollute bingo.result or bingo.host_song.
+    await act(sql, code, { type: "spin", music: false }, HOST);
+    expect([...(await sql`SELECT * FROM bingo.result`)]).toEqual([]);
+    expect([...(await sql`SELECT * FROM bingo.host_song`)]).toEqual([]);
+
+    // Dropping a playlist song before any guess restores its freshness.
+    await setPlaylist(sql, code, playlist, HOST);
+    await act(sql, code, { type: "forget" }, HOST);
+    expect((await view(ana)).fresh).toBe(2);
+    await act(sql, code, { type: "spin", music: true }, HOST);
+    const id = (await songToPlay(sql, code)) as string;
+    expect((await view(ana)).fresh).toBe(1);
+    await dropSong(sql, code, id);
+    expect((await view(ana)).fresh).toBe(2);
   });
 });

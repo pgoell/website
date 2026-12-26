@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BingoApiError,
+  clearRoomPlaylist,
   getRoom,
   joinRoom,
   loadPlayerId,
+  loadRoomPlaylist,
   savePlayerId,
   savePlayerName,
   sendAction,
@@ -31,6 +33,16 @@ const FLOATS_MAX = 40;
 
 /** Keys of `games.bingo.errors`. */
 export type RoomError = "full" | "refused" | "player" | "failed";
+
+/** Keys of `games.bingo.room.playlist.errors`. */
+export type PlaylistError =
+  | "badLink"
+  | "notFound"
+  | "private"
+  | "empty"
+  | "busy"
+  | "noSpotify"
+  | "failed";
 
 /** An emoji on its way up the screen, starting at `left` percent. */
 export interface Float extends ReactEvent {
@@ -63,6 +75,10 @@ export interface UseRoomResult {
   reveal: () => Promise<void>;
   setGenres: (genres: string[]) => Promise<void>;
   setDecades: (decades: Decades) => Promise<void>;
+  /** Loads a Spotify playlist onto this room; returns an error key or null. */
+  setPlaylist: (url: string) => Promise<PlaylistError | null>;
+  /** Clears the room's Spotify playlist and returns to our lists. */
+  clearPlaylist: () => Promise<void>;
   answer: (text: string) => Promise<void>;
   /** The host overrules the checker for the player in this seat. */
   judge: (seat: number, right: boolean) => Promise<void>;
@@ -346,6 +362,81 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     },
     [act],
   );
+  const setPlaylist = useCallback(
+    async (url: string): Promise<PlaylistError | null> => {
+      setBusy(true);
+      pollErrorRef.current = false;
+      actingRef.current += 1;
+      const seq = ++seqRef.current;
+      try {
+        const sent = queueRef.current.then(() =>
+          loadRoomPlaylist(upperCode, url, playerIdRef.current),
+        );
+        queueRef.current = sent.catch(() => {});
+        const next = await sent;
+        if (seq >= seqRef.current) setRoom(next);
+        return null;
+      } catch (err) {
+        if (err instanceof BingoApiError) {
+          if (err.status === 404 && err.message === "no such room") {
+            stoppedRef.current = true;
+            setNotFound(true);
+            setRoom(null);
+            return "failed";
+          }
+          const known: PlaylistError[] = [
+            "badLink",
+            "notFound",
+            "private",
+            "empty",
+            "busy",
+            "noSpotify",
+          ];
+          if (known.includes(err.message as PlaylistError))
+            return err.message as PlaylistError;
+        }
+        return "failed";
+      } finally {
+        actingRef.current -= 1;
+        setBusy(false);
+        if (missedRef.current && actingRef.current === 0) {
+          missedRef.current = false;
+          if (!stoppedRef.current) void fetchLatest();
+        }
+      }
+    },
+    [upperCode, fetchLatest],
+  );
+  const clearPlaylist = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    pollErrorRef.current = false;
+    actingRef.current += 1;
+    const seq = ++seqRef.current;
+    try {
+      const sent = queueRef.current.then(() =>
+        clearRoomPlaylist(upperCode, playerIdRef.current),
+      );
+      queueRef.current = sent.catch(() => {});
+      const next = await sent;
+      if (seq >= seqRef.current) setRoom(next);
+    } catch (err) {
+      if (err instanceof BingoApiError && err.status === 404) {
+        stoppedRef.current = true;
+        setNotFound(true);
+        setRoom(null);
+      } else {
+        setError(toError(err));
+      }
+    } finally {
+      actingRef.current -= 1;
+      setBusy(false);
+      if (missedRef.current && actingRef.current === 0) {
+        missedRef.current = false;
+        if (!stoppedRef.current) void fetchLatest();
+      }
+    }
+  }, [upperCode, fetchLatest]);
   const mark = useCallback(
     async (cell: number) => {
       const player = playerIdRef.current;
@@ -434,6 +525,8 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     reveal,
     setGenres,
     setDecades,
+    setPlaylist,
+    clearPlaylist,
     answer,
     judge,
     toLobby,
