@@ -513,6 +513,12 @@
           "hardSongs": "Schwere Songs",
           "clipShown": "{seconds} Sekunden pro Song",
           "startShown": "Zufälliger Start"
+        },
+        "forget": {
+          "ask": "Alle Songs wieder zulassen",
+          "confirm": "Damit ist vergessen, welche Songs du an allen Abenden bisher gespielt hast. Alle können wieder drankommen.",
+          "yes": "Alle zulassen",
+          "no": "Abbrechen"
         }
       },
       "library": {

@@ -36,6 +36,8 @@ export interface UseRoomResult {
   spin: (music: boolean) => Promise<void>;
   /** Starts the hidden song on the host's Spotify player, or once more. */
   play: (device: string) => Promise<void>;
+  /** Every song may come again, also those the host has played. */
+  forget: () => Promise<void>;
   setRules: (rules: Rules) => Promise<void>;
   /** Guess this colour instead of the spin's. */
   joker: (color: Color) => Promise<void>;
@@ -234,6 +236,7 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     (device: string) => act({ type: "play", device }),
     [act],
   );
+  const forget = useCallback(() => act({ type: "forget" }), [act]);
   const setRules = useCallback(
     (rules: Rules) => {
       setRoom((was) => was && { ...was, rules });
@@ -327,6 +330,7 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     start,
     spin,
     play,
+    forget,
     setRules,
     joker,
     reveal,

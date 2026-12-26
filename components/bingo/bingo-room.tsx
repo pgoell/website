@@ -51,6 +51,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     start,
     spin,
     play,
+    forget,
     setRules,
     joker,
     reveal,
@@ -220,7 +221,12 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           playing={false}
           onKick={room.host ? kick : undefined}
         />
-        <RoomSongs room={room} setGenres={setGenres} setDecades={setDecades} />
+        <RoomSongs
+          room={room}
+          setGenres={setGenres}
+          setDecades={setDecades}
+          forget={forget}
+        />
         <RoomRules room={room} setRules={setRules} />
         {problem}
         {room.host ? (
@@ -501,6 +507,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                   room={room}
                   setGenres={setGenres}
                   setDecades={setDecades}
+                  forget={forget}
                 />
                 <RoomRules room={room} setRules={setRules} />
               </div>

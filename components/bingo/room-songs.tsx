@@ -71,15 +71,18 @@ export function RoomSongs({
   room,
   setGenres,
   setDecades,
+  forget,
 }: {
   room: RoomView;
   setGenres: (genres: string[]) => void;
   setDecades: (decades: RoomView["decades"]) => void;
+  forget: () => void;
 }) {
   const t = useTranslations("games.bingo.room");
   const name = useDecadeName();
   const { genreList, genres, decades } = room;
   const [open, setOpen] = useState(Object.keys(decades.lists).length > 0);
+  const [asking, setAsking] = useState(false);
   const lists = genreList.filter((genre) => genres.includes(genre.id));
 
   if (!room.host)
@@ -170,6 +173,39 @@ export function RoomSongs({
         {room.songs === 0 ? t("noSongs") : t("songs", { count: room.songs })}
         {room.songs > 0 && ` · ${t("fresh", { count: room.fresh })}`}
       </p>
+      {room.fresh < room.songs &&
+        (asking ? (
+          <div className={s.field}>
+            <p className={s.note}>{t("forget.confirm")}</p>
+            <div className={s.actions}>
+              <button
+                type="button"
+                className={s.btnQuiet}
+                onClick={() => {
+                  setAsking(false);
+                  forget();
+                }}
+              >
+                {t("forget.yes")}
+              </button>
+              <button
+                type="button"
+                className={s.btnQuiet}
+                onClick={() => setAsking(false)}
+              >
+                {t("forget.no")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={s.btnQuiet}
+            onClick={() => setAsking(true)}
+          >
+            {t("forget.ask")}
+          </button>
+        ))}
     </>
   );
 }

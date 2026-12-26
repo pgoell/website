@@ -513,6 +513,12 @@
           "hardSongs": "Hard songs",
           "clipShown": "{seconds} seconds of each song",
           "startShown": "Random start"
+        },
+        "forget": {
+          "ask": "Allow all songs again",
+          "confirm": "This forgets which songs you have played, on every evening so far. All of them can come again.",
+          "yes": "Allow all",
+          "no": "Cancel"
         }
       },
       "library": {

@@ -258,6 +258,8 @@ export interface JoinResponse {
  * - `spin` (host, while playing): pick a colour at random. With `music` also
  *   pick a song of the chosen genres and decades, one the host has not played
  *   before while there are any (`draw.ts`).
+ * - `forget` (host): forget which songs the host has played, in this room and
+ *   all before, so every song may come again.
  * - `play` (host, while the song is hidden): start it on `device`, the id of
  *   the Spotify player in the host's browser, from the point it was given.
  *   Sent when the dial rests, and again to hear it once more. 502 when Spotify
@@ -294,6 +296,7 @@ export type Action =
   | { type: "genres"; genres: string[] }
   | { type: "decades"; decades: Decades }
   | { type: "rules"; rules: Rules }
+  | { type: "forget" }
   | { type: "spin"; music: boolean }
   | { type: "play"; device: string }
   | { type: "joker"; player: string; color: Color }
