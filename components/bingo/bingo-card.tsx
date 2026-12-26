@@ -1,33 +1,29 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CATEGORY, type Card, type Color, type Marks } from "@/lib/bingo/types";
+import { CATEGORY, type MyCard } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 
 /**
- * A player's card. While a colour is up, its free squares can be pressed and
- * the other colours step back.
+ * A player's card. While squares can be marked they light up, and the other
+ * colours step back.
  */
 export function BingoCard({
-  card,
-  marks,
-  active,
-  canMark,
+  me: { card, marks, open: colors },
   onMark,
 }: {
-  card: Card;
-  marks: Marks;
-  /** The colour of the spin, once the dial rests. */
-  active: Color | null;
-  canMark: boolean;
+  me: MyCard;
   onMark: (cell: number) => void;
 }) {
   const t = useTranslations("games.bingo");
   return (
-    <div className={s.card}>
+    <div
+      className={s.card}
+      style={{ "--size": Math.sqrt(card.length) } as React.CSSProperties}
+    >
       {card.map((color, cell) => {
         const marked = Boolean(marks[cell]);
-        const open = canMark && !marked && active === color;
+        const open = !marked && colors.includes(color);
         const category = t(`categories.${CATEGORY[color]}`);
         return (
           <button
@@ -38,7 +34,7 @@ export function BingoCard({
             data-color={color}
             data-marked={marked || undefined}
             data-open={open || undefined}
-            data-dim={(canMark && active && !open && !marked) || undefined}
+            data-dim={(colors.length > 0 && !open && !marked) || undefined}
             disabled={!open}
             aria-pressed={marked}
             aria-label={

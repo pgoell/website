@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRight } from "../answer";
+import { isRight, yearOf } from "../answer";
 
 const song = {
   title: "I Wanna Dance with Somebody (Who Loves Me)",
@@ -81,5 +81,33 @@ describe("isRight", () => {
       isRight("yellow", "Earth Wind and Fire", by("Earth, Wind & Fire")),
     ).toBe(true);
     expect(isRight("yellow", "Queen", by("Die Toten Hosen"))).toBe(false);
+  });
+
+  it("takes one name of a feature, and a last name alone", () => {
+    const by = (artist: string) => ({ ...song, artist });
+    const right = (guess: string, artist: string) =>
+      isRight("yellow", guess, by(artist));
+    for (const guess of ["Rihanna", "Jay-Z", "Rihanna feat. Jay-Z"])
+      expect(right(guess, "Rihanna feat. Jay-Z")).toBe(true);
+    expect(right("Drake", "Rihanna (ft. Drake)")).toBe(true);
+    expect(right("Loud Luxury", "Loud Luxury x Brando")).toBe(true);
+    expect(right("Jackson", "Michael Jackson")).toBe(true);
+    expect(right("Michael", "Michael Jackson")).toBe(false);
+    expect(right("Boys", "Backstreet Boys")).toBe(false);
+    expect(right("Lil Nas X", "Lil Nas X")).toBe(true);
+    // The words between names are words of their own.
+    expect(right("Ferdinand", "Franz Ferdinand")).toBe(true);
+    expect(right("Andreas", "Andreas Bourani")).toBe(false);
+  });
+});
+
+describe("yearOf", () => {
+  it("reads two digits as the latest year that has come", () => {
+    expect(yearOf("26", 2026)).toBe(2026);
+    expect(yearOf("27", 2026)).toBe(1927);
+    expect(yearOf("49", 2026)).toBe(1949);
+    expect(yearOf("80s", 2026)).toBe(1980);
+    expect(yearOf("1949", 2026)).toBe(1949);
+    expect(yearOf("nope", 2026)).toBeNull();
   });
 });

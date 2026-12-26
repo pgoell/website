@@ -3,17 +3,24 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { gotIt } from "@/lib/bingo/card";
 import { loadPlayerName } from "@/lib/bingo/client";
 import { CATEGORY, COLORS, type Color, NAME_MAX } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
 import { Countdown, Guess } from "./guess";
+import { HintLine } from "./hint-line";
 import { Joker } from "./joker";
 import { OneAway, Party, useParty } from "./party";
+import { PickList } from "./pick-list";
 import { PlayerBar } from "./player-bar";
 import { Players } from "./players";
+import { Floats, ReactionBar } from "./reactions";
 import { RoomRules } from "./room-rules";
 import { RoomSongs } from "./room-songs";
+import { Summary } from "./summary";
+import { Teams } from "./teams";
+import { Timeline } from "./timeline";
 import { useAwake } from "./use-awake";
 import { useBuzz } from "./use-buzz";
 import { usePlayer } from "./use-player";
@@ -43,6 +50,10 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
   const {
     room: latest,
+    floats,
+    react,
+    joinTeam,
+    pick,
     loading,
     notFound,
     error,
@@ -200,6 +211,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   if (room.phase === "lobby")
     return (
       <div className={s.game}>
+        <Floats floats={floats} />
+        <Summary room={room} />
         <div className={s.field}>
           <div className={s.head}>
             <span className={s.label}>{t("room.roomCode")}</span>
@@ -218,9 +231,11 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         </div>
         <Players
           players={room.players}
-          playing={false}
+          squares={null}
           onKick={room.host ? kick : undefined}
         />
+        <Teams room={room} onJoin={joinTeam} />
+        <ReactionBar onReact={react} />
         <RoomSongs
           room={room}
           setGenres={setGenres}
@@ -261,9 +276,12 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   );
   const me = room.players.find((p) => p.me);
   const shown = room.song === "hidden" ? null : room.song;
+  const got = gotIt(room.players);
+  const squares = room.rules.size ** 2;
 
   return (
     <div className={s.game} data-playing data-moment={moment} ref={top}>
+      <Floats floats={floats} />
       {party && <Party room={room} onClose={endParty} />}
       <div className={s.bar}>
         <span className={s.label}>
@@ -299,7 +317,11 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           {active && listening && room.revealIn !== null && (
             <Countdown ms={room.revealIn} />
           )}
+          {active && room.double && (
+            <span className={s.double}>{t("room.double")}</span>
+          )}
         </div>
+        {active && listening && <HintLine hint={room.hint} />}
         {active && stage === "guesses" && (
           <p className={s.note} aria-live="polite">
             {t("room.guessesIn")}
@@ -352,14 +374,25 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         {active && room.me?.joker && room.spin && (
           <Joker key={room.spin.n} color={room.spin.color} onPlay={joker} />
         )}
-        {active && room.song && room.song !== "hidden" && (
-          <p className={s.answer} aria-live="polite">
-            <strong>{room.song.title}</strong>
+        {active && shown && (
+          <div className={s.answer} aria-live="polite">
+            {room.cover && (
+              <span
+                className={s.cover}
+                style={{ backgroundImage: `url("${room.cover}")` }}
+                aria-hidden="true"
+              />
+            )}
+            <strong>{shown.title}</strong>
             <span className={s.note}>
-              {room.song.artist} · <b>{room.song.year}</b>
+              {shown.artist} · <b>{shown.year}</b>
             </span>
-          </p>
+          </div>
         )}
+        {active && (shown || stage === "guesses") && (
+          <Timeline room={room} year={shown?.year ?? null} />
+        )}
+        {room.pick && !turning && <PickList room={room} onPick={pick} />}
         {room.host &&
           (asking ? (
             <div className={`${s.field} ${s.dock}`}>
@@ -446,11 +479,16 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         {room.me && (
           <div className={`${s.field} ${s.mine}`}>
             {me?.bingo && <p className={s.bingo}>{t("room.bingo")}</p>}
+            {room.rules.pattern !== "line" && (
+              <p className={s.label}>
+                {t("room.goal", {
+                  pattern: t(`room.rules.pattern.${room.rules.pattern}`),
+                })}
+              </p>
+            )}
             <BingoCard
-              card={room.me.card}
-              marks={room.me.marks}
-              active={active}
-              canMark={room.me.canMark}
+              // While the dial turns nobody may see what it will say.
+              me={turning ? { ...room.me, open: [] } : room.me}
               onMark={mark}
             />
             <p className={s.note}>
@@ -462,17 +500,22 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                     ? t("room.guessesIn")
                     : me?.appeal?.state === "open"
                       ? t("room.cardAppeal")
-                      : me?.right === false
+                      : got === false
                         ? t("room.cardWrong")
-                        : room.me.canMark
-                          ? t("room.cardCanMark")
+                        : room.me.open.length > 0
+                          ? t(
+                              room.double
+                                ? "room.cardDouble"
+                                : "room.cardCanMark",
+                            )
                           : t("room.cardMarked")}
             </p>
           </div>
         )}
+        <ReactionBar onReact={react} />
         <Players
           players={room.players}
-          playing
+          squares={squares}
           guesses={stage !== "done"}
           onJudge={room.host ? judge : undefined}
           onAppeal={appeal}

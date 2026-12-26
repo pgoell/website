@@ -1,7 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CLIPS, type RoomView, type Rules } from "@/lib/bingo/types";
+import {
+  CLIPS,
+  PATTERNS,
+  type RoomView,
+  type Rules,
+  SIZES,
+  TEAMS,
+} from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 
 /** One choice out of a few, as chips. */
@@ -39,7 +46,7 @@ function Choice<T extends string | number>({
 
 /** How the room plays. The host chooses; the rest read what is special. */
 export function RoomRules({
-  room: { host, rules },
+  room: { host, rules, phase },
   setRules,
 }: {
   room: RoomView;
@@ -54,6 +61,12 @@ export function RoomRules({
       rules.clip > 0 && t("clipShown", { seconds: rules.clip }),
       rules.level === "easy" && t("easySongs"),
       rules.level === "hard" && t("hardSongs"),
+      rules.size !== 5 && t("sizeSquares", { size: rules.size }),
+      rules.pattern !== "line" && t(`pattern.${rules.pattern}`),
+      rules.teams > 0 && t("teamsCount", { count: rules.teams }),
+      rules.hints && t("hints"),
+      rules.double && t("double"),
+      rules.pick && t("pick"),
       rules.closest && t("closest"),
       rules.joker && t("joker"),
     ].filter((rule) => rule !== false);
@@ -73,6 +86,38 @@ export function RoomRules({
 
   return (
     <>
+      {/* A round keeps its cards and teams: only the lobby has these. */}
+      {phase === "lobby" && (
+        <>
+          <div className={s.field}>
+            <Choice
+              label={t("teams")}
+              options={TEAMS.map((count) => [
+                count,
+                count === 0 ? t("teams0") : String(count),
+              ])}
+              value={rules.teams}
+              onPick={(teams) => set({ teams })}
+            />
+            <p className={s.note}>{t("teamsNote")}</p>
+          </div>
+          <Choice
+            label={t("size")}
+            options={SIZES.map((size) => [size, t("sizeSquares", { size })])}
+            value={rules.size}
+            onPick={(size) => set({ size })}
+          />
+          <Choice
+            label={t("patternLabel")}
+            options={PATTERNS.map((pattern) => [
+              pattern,
+              t(`pattern.${pattern}`),
+            ])}
+            value={rules.pattern}
+            onPick={(pattern) => set({ pattern })}
+          />
+        </>
+      )}
       <Choice
         label={t("start")}
         options={[
@@ -107,21 +152,24 @@ export function RoomRules({
       <div className={s.field}>
         <span className={s.label}>{t("extra")}</span>
         <div className={s.chips}>
-          {(["closest", "joker"] as const).map((rule) => (
-            <button
-              key={rule}
-              type="button"
-              className={s.chip}
-              data-on={rules[rule] || undefined}
-              aria-pressed={rules[rule]}
-              onClick={() => set({ [rule]: !rules[rule] })}
-            >
-              {t(rule)}
-            </button>
-          ))}
+          {(["hints", "double", "pick", "closest", "joker"] as const).map(
+            (rule) => (
+              <button
+                key={rule}
+                type="button"
+                className={s.chip}
+                data-on={rules[rule] || undefined}
+                aria-pressed={rules[rule]}
+                onClick={() => set({ [rule]: !rules[rule] })}
+              >
+                {t(rule)}
+              </button>
+            ),
+          )}
         </div>
         <p className={s.note}>
-          {t("closestNote")} {t("jokerNote")}
+          {t("hintsNote")} {t("doubleNote")} {t("pickNote")} {t("closestNote")}{" "}
+          {t("jokerNote")}
         </p>
       </div>
     </>

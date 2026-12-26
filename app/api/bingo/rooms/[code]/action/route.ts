@@ -1,7 +1,14 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { parseAction } from "@/lib/bingo/card";
-import { act, dropSong, songToPlay, viewRoom } from "@/lib/bingo/store";
+import {
+  act,
+  dropSong,
+  lacksCover,
+  saveCover,
+  songToPlay,
+  viewRoom,
+} from "@/lib/bingo/store";
 import { accessToken } from "@/lib/stats/spotify";
 import { readSession, SESSION_COOKIE } from "@/lib/trips/auth";
 import { db } from "@/lib/trips/db";
@@ -42,6 +49,22 @@ async function play(
   return res.ok;
 }
 
+// Looks up the cover of a song that plays for the first time, for its reveal.
+async function findCover(song: string): Promise<void> {
+  const sql = await db();
+  if (!(await lacksCover(sql, song))) return;
+  const token = await accessToken();
+  if (!token) return;
+  const res = await fetch(
+    `https://api.spotify.com/v1/tracks/${song}?market=DE`,
+    { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
+  );
+  if (!res.ok) return console.error(`Spotify cover failed: ${res.status}`);
+  const track: { album: { images: { url: string }[] } } = await res.json();
+  const url = track.album.images[0]?.url;
+  if (url) await saveCover(sql, song, url);
+}
+
 // Does one action (`Action` in types.ts). Answers the room as the asker sees it: the marking
 // player, or for the host's start and spin the `player` in the query, as in GET.
 export async function POST(
@@ -72,7 +95,10 @@ export async function POST(
         { status: 502, headers: NO_STORE },
       );
     }
+    after(() => findCover(song.id));
   }
+  if (action.type === "react")
+    return new Response(null, { status: 204, headers: NO_STORE });
   const player =
     action.type === "mark"
       ? action.player

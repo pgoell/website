@@ -28,6 +28,12 @@ export function useStage(room: RoomView | null): {
     if (hidden) setWatched(n);
   }, [hidden, n]);
 
+  // The guesses show first, so the cover has time to come before the song.
+  const cover = room?.cover;
+  useEffect(() => {
+    if (cover) new Image().src = cover;
+  }, [cover]);
+
   const running = Boolean(room?.song) && !hidden && watched === n;
   useEffect(() => {
     if (!running || n === null) return;
@@ -52,7 +58,8 @@ export function useStage(room: RoomView | null): {
         closest: false,
         appeal: null,
       })),
-      me: room.me && { ...room.me, canMark: false },
+      pick: null,
+      me: room.me && { ...room.me, open: [] },
     },
   };
 }

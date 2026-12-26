@@ -4,17 +4,23 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
-import { toBingo } from "@/lib/bingo/card";
+import { sidesOf, toBingo } from "@/lib/bingo/card";
 import { normalizeCode } from "@/lib/bingo/client";
 import {
   CATEGORY,
   CODE_LENGTH,
+  type Pattern,
   type PlayerView,
   type TvView,
 } from "@/lib/bingo/types";
 import b from "./bingo.module.css";
 import { Countdown } from "./guess";
-import { fanfare, OneAway, Party, useParty } from "./party";
+import { HintLine } from "./hint-line";
+import { fanfare, OneAway, Party, useParty, useSideNames } from "./party";
+import { PickList } from "./pick-list";
+import { Floats } from "./reactions";
+import { Summary } from "./summary";
+import { Timeline } from "./timeline";
 import s from "./tv.module.css";
 import { useAwake } from "./use-awake";
 import { useRoom } from "./use-room";
@@ -86,26 +92,54 @@ export function BingoTvCode({ locale }: { locale: string }) {
   );
 }
 
-/** One player: the card, how far it is, and what they said to this song. */
+/** What a player says to this song: that a guess is in, then the guess. */
+function Said({ player, name }: { player: PlayerView; name?: string }) {
+  const t = useTranslations("games.bingo");
+  if (!player.answered && player.answer === null) return null;
+  return (
+    <em
+      data-state={
+        player.right === null ? "in" : player.right ? "right" : "wrong"
+      }
+    >
+      {name && `${name}: `}
+      {player.answered ? t("tv.in") : player.answer}
+      {player.closest && ` · ${t("room.closest")}`}
+    </em>
+  );
+}
+
+/** A player or a team: the card, how far it is, and what they said. */
 function Tile({
-  player,
+  players,
   card,
+  pattern,
   leads,
 }: {
-  player: PlayerView;
+  players: PlayerView[];
   card: TvView["cards"][number];
+  pattern: Pattern;
   leads: boolean;
 }) {
   const t = useTranslations("games.bingo.tv");
   const game = useTranslations("games.bingo");
-  const left = card ? toBingo(card.marks) : null;
+  const names = useSideNames();
+  const first = players[0] as PlayerView;
+  const team = first.team !== null;
+  const left = card ? toBingo(card.marks, pattern) : null;
   return (
     <li
       className={s.tile}
-      data-won={player.won || undefined}
+      data-won={first.won || undefined}
       data-lead={leads || undefined}
     >
-      <span className={s.mini} aria-hidden="true">
+      <span
+        className={s.mini}
+        style={
+          { "--size": Math.sqrt(card?.card.length ?? 1) } as React.CSSProperties
+        }
+        aria-hidden="true"
+      >
         {card?.card.map((color, i) => (
           <i
             // biome-ignore lint/suspicious/noArrayIndexKey: the squares never move
@@ -116,37 +150,45 @@ function Tile({
         ))}
       </span>
       <span className={s.who}>
-        <strong>{player.name}</strong>
+        <strong>{names(players)}</strong>
         <span>
           {left === 0
             ? t("bingo")
             : left !== null && t("toGo", { count: left })}
         </span>
         <small>
-          {t("points", { count: player.points })}
-          {player.wins > 0 && ` · ${t("wins", { count: player.wins })}`}
-          {player.joker &&
-            ` · ${game("room.jokerPlayed", { category: game(`categories.${CATEGORY[player.joker]}`) })}`}
+          {t("points", {
+            count: players.reduce((sum, p) => sum + p.points, 0),
+          })}
+          {first.wins > 0 && ` · ${t("wins", { count: first.wins })}`}
+          {players.map(
+            ({ joker }) =>
+              joker &&
+              ` · ${game("room.jokerPlayed", { category: game(`categories.${CATEGORY[joker]}`) })}`,
+          )}
         </small>
+        {team && (
+          <span className={s.mates}>
+            {players.map((player, i) =>
+              player.answered || player.answer !== null ? (
+                // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+                <Said key={i} player={player} name={player.name} />
+              ) : (
+                // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+                <em key={i}>{player.name}</em>
+              ),
+            )}
+          </span>
+        )}
       </span>
-      {player.answered && <em data-state="in">{t("in")}</em>}
-      {player.answer !== null && (
-        <em
-          data-state={
-            player.right === null ? "in" : player.right ? "right" : "wrong"
-          }
-        >
-          {player.answer}
-          {player.closest && ` · ${game("room.closest")}`}
-        </em>
-      )}
+      {!team && <Said player={first} />}
     </li>
   );
 }
 
 /** How big the tiles are, so that all fit under a winner's banner too. */
-const sizeFor = (players: number) =>
-  players <= 4 ? "l" : players <= 8 ? "m" : players <= 12 ? "s" : "xs";
+const sizeFor = (tiles: number) =>
+  tiles <= 4 ? "l" : tiles <= 8 ? "m" : tiles <= 12 ? "s" : "xs";
 
 /** The way into the room, for a phone's camera. */
 function JoinQr({ link }: { link: string }) {
@@ -176,7 +218,8 @@ const names = (players: PlayerView[]) => players.map((p) => p.name).join(", ");
 
 export function BingoTv({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
-  const { room: latest, loading, notFound } = useRoom(code, true);
+  const { room: latest, floats, loading, notFound } = useRoom(code, true);
+  const sides = useSideNames();
   const { room, stage } = useStage(latest);
   const [party, endParty] = useParty(room);
   useEffect(() => {
@@ -197,28 +240,34 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
       </Screen>
     );
 
-  const { round, cards, heard } = room.tv;
+  const { round, heard, rules } = room;
+  const { cards } = room.tv;
   const winners = room.players.filter((p) => p.won);
   // Whoever is nearest to a bingo first; seats keep their order in a tie.
-  const seats = room.players
-    .map((player, i) => {
+  const tiles = sidesOf(room.players)
+    .map(({ seats }) => {
+      const players = seats.map((seat) => room.players[seat] as PlayerView);
+      const i = seats[0] as number;
       const card = cards[i] ?? null;
-      return { player, card, i, left: card ? toBingo(card.marks) : 9 };
+      const left = card ? toBingo(card.marks, rules.pattern) : 99;
+      const { won, marked } = players[0] as PlayerView;
+      return { players, card, i, left, won, marked };
     })
     .sort(
       (x, y) =>
-        Number(y.player.won) - Number(x.player.won) ||
+        Number(y.won) - Number(x.won) ||
         x.left - y.left ||
-        y.player.marked - x.player.marked ||
+        y.marked - x.marked ||
         x.i - y.i,
     );
-  const best = seats[0]?.left ?? 9;
+  const best = tiles[0]?.left ?? 0;
 
   if (room.phase === "lobby")
     return (
       <Screen>
+        <Floats floats={floats} />
         <div className={s.lobby}>
-          <div className={s.join}>
+          <div className={s.join} data-after={heard.length > 0 || undefined}>
             <h1>{t("title")}</h1>
             <div className={s.scan}>
               {address && (
@@ -230,13 +279,10 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
               {t("tv.orType", { address })}{" "}
               <b className={s.code}>{room.code}</b>
             </p>
+            <Summary room={room} tv />
           </div>
           <div className={s.seats}>
-            <h2>
-              {winners.length > 0
-                ? t("tv.wonRound", { names: names(winners), round })
-                : t("room.players")}
-            </h2>
+            <h2>{t("room.players")}</h2>
             <ul>
               {[...room.players]
                 .sort((x, y) => y.wins - x.wins || y.points - x.points)
@@ -244,6 +290,9 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
                   <li key={i}>
                     <strong>{player.name}</strong>
+                    {player.team !== null && (
+                      <span>{t("room.team", { n: player.team + 1 })}</span>
+                    )}
                     {round > 0 && (
                       <span>
                         {t("tv.wins", { count: player.wins })} ·{" "}
@@ -266,10 +315,15 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
 
   return (
     <Screen>
+      <Floats floats={floats} />
       {party && <Party room={room} onClose={endParty} />}
       <header className={s.top}>
         <h1>{t("title")}</h1>
-        <span>{t("tv.round", { round })}</span>
+        <span>
+          {t("tv.round", { round })}
+          {rules.pattern !== "line" &&
+            ` · ${t("room.goal", { pattern: t(`room.rules.pattern.${rules.pattern}`) })}`}
+        </span>
         <span>
           {address} <b>{room.code}</b>
         </span>
@@ -283,6 +337,13 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
               <Countdown ms={room.revealIn} />
             </div>
           )}
+          {active && shown && room.cover && (
+            <span
+              className={s.cover}
+              style={{ backgroundImage: `url("${room.cover}")` }}
+              aria-hidden="true"
+            />
+          )}
         </div>
         <div className={s.now} aria-live="polite">
           {active && shown ? (
@@ -292,6 +353,7 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
               </span>
               <strong>{shown.title}</strong>
               <span>{shown.artist}</span>
+              <PickList room={room} />
             </>
           ) : (
             <>
@@ -307,6 +369,14 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
                   {t(`categories.${CATEGORY[active]}`)}
                 </strong>
               )}
+              {active && room.double && (
+                <span className={`${b.double} ${s.double}`}>
+                  {t("room.double")}
+                </span>
+              )}
+              {active && stage === "done" && room.song === "hidden" && (
+                <HintLine hint={room.hint} />
+              )}
               {active &&
                 room.song === "hidden" &&
                 stage === "done" &&
@@ -316,25 +386,29 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
             </>
           )}
         </div>
+        {active && (shown || stage === "guesses") && (
+          <Timeline room={room} year={shown?.year ?? null} />
+        )}
       </section>
 
       <section className={s.board}>
         {winners.length > 0 && (
           <p className={s.winner}>
             <b>{t("tv.bingo")}</b>{" "}
-            {t("tv.wonRound", { names: names(winners), round })}
+            {t("tv.wonRound", { names: sides(winners), round })}
           </p>
         )}
         <div className={s.near}>
           <OneAway players={room.players} />
         </div>
-        <ol className={s.tiles} data-size={sizeFor(seats.length)}>
-          {seats.map(({ player, card, i, left }) => (
+        <ol className={s.tiles} data-size={sizeFor(tiles.length)}>
+          {tiles.map(({ players, card, i, left, marked }) => (
             <Tile
               key={i}
-              player={player}
+              players={players}
               card={card}
-              leads={left === best && left < 5}
+              pattern={rules.pattern}
+              leads={left === best && marked > 0}
             />
           ))}
         </ol>

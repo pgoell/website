@@ -3,10 +3,12 @@ import {
   cleanName,
   dealCard,
   hasBingo,
-  mayMark,
   needs,
   parseAction,
   roomCode,
+  sidesOf,
+  teamsOf,
+  toBingo,
 } from "../card";
 import { type Card, CODE_ALPHABET, COLORS, NAME_MAX, RULES } from "../types";
 
@@ -20,10 +22,20 @@ describe("dealCard", () => {
     for (const c of COLORS) expect(card.filter((x) => x === c)).toHaveLength(5);
   });
 
+  it("spreads the colours over a small card as evenly as they go", () => {
+    for (const size of [3, 4] as const) {
+      const card = dealCard(size);
+      expect(card).toHaveLength(size * size);
+      const counts = COLORS.map((c) => card.filter((x) => x === c).length);
+      expect(Math.max(...counts) - Math.min(...counts)).toBe(1);
+    }
+  });
+
   it("shuffles with the random source", () => {
-    const sorted = COLORS.flatMap((c) => Array(5).fill(c));
-    expect(dealCard(() => 0.999)).toEqual(sorted);
-    expect(dealCard(() => 0)).not.toEqual(sorted);
+    expect(dealCard(5, () => 0.999)).toEqual(
+      Array.from({ length: 5 }, () => COLORS).flat(),
+    );
+    expect(dealCard(5, () => 0)).not.toEqual(dealCard(5, () => 0.999));
   });
 });
 
@@ -76,20 +88,31 @@ describe("cleanName", () => {
   });
 });
 
-describe("mayMark", () => {
-  const card = COLORS.flatMap((c) => Array(5).fill(c)) as Card;
-  const spin = { n: 3, color: "pink" as const };
-
-  it("allows an open square of the spun colour, once per spin", () => {
-    expect(mayMark(card, none(), null, spin, 5)).toBe(true);
-    expect(mayMark(card, none(), 2, spin, 5)).toBe(true);
-    expect(mayMark(card, none(), 3, spin, 5)).toBe(false);
+describe("patterns", () => {
+  const on = (size: number, cells: number[]) =>
+    Array.from({ length: size * size }, (_, i) => cells.includes(i));
+  it("asks for the corners, both diagonals or everything", () => {
+    expect(hasBingo(on(4, [0, 3, 12, 15]), "corners")).toBe(true);
+    expect(hasBingo(on(4, [0, 1, 2, 3]), "corners")).toBe(false);
+    expect(hasBingo(on(3, [0, 2, 4, 6, 8]), "cross")).toBe(true);
+    expect(toBingo(on(3, [0, 2, 6, 8]), "cross")).toBe(1);
+    expect(toBingo(on(3, [0]), "full")).toBe(8);
+    expect(hasBingo(on(3, [0, 1, 2]))).toBe(true);
   });
+});
 
-  it("refuses another colour, a marked square and no spin", () => {
-    expect(mayMark(card, none(), null, spin, 0)).toBe(false);
-    expect(mayMark(card, marked([5]), null, spin, 5)).toBe(false);
-    expect(mayMark(card, none(), null, null, 5)).toBe(false);
+describe("teamsOf and sidesOf", () => {
+  it("fills the smallest team with those who chose none", () => {
+    expect(teamsOf([null, 1, 1, null, null], 2)).toEqual([0, 1, 1, 0, 0]);
+    expect(teamsOf([4, null], 2)).toEqual([0, 1]);
+    expect(teamsOf([1, null], 0)).toEqual([null, null]);
+  });
+  it("puts the seats of a team together", () => {
+    expect(sidesOf([{ team: 1 }, { team: 0 }, { team: 1 }])).toEqual([
+      { team: 1, seats: [0, 2] },
+      { team: 0, seats: [1] },
+    ]);
+    expect(sidesOf([{ team: null }, { team: null }])).toHaveLength(2);
   });
 });
 
@@ -104,6 +127,15 @@ describe("parseAction for rules, the song and the joker", () => {
     expect(
       parseAction({ type: "rules", rules: { ...RULES, clip: 3 } }),
     ).toBeNull();
+    expect(
+      parseAction({ type: "rules", rules: { ...RULES, size: 6 } }),
+    ).toBeNull();
+    expect(parseAction({ type: "react", player: "p", emoji: "x" })).toBeNull();
+    expect(parseAction({ type: "team", player: "p", team: 1 })).toEqual({
+      type: "team",
+      player: "p",
+      team: 1,
+    });
     expect(parseAction({ type: "play", device: "d" })).toEqual({
       type: "play",
       device: "d",

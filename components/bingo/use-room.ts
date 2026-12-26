@@ -14,18 +14,37 @@ import type {
   Action,
   Color,
   Decades,
+  ReactEvent,
+  Reaction,
   RoomView,
   Rules,
   Vote,
 } from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
+/** While the room's events come in, only as a net below them. */
+const IDLE_POLL_MS = 15000;
+/** How long an emoji floats, and the least time between two of one's own. */
+const FLOAT_MS = 4000;
+const REACT_MS = 250;
+const FLOATS_MAX = 40;
 
 /** Keys of `games.bingo.errors`. */
 export type RoomError = "full" | "refused" | "player" | "failed";
 
+/** An emoji on its way up the screen, starting at `left` percent. */
+export interface Float extends ReactEvent {
+  id: number;
+  left: number;
+}
+
 export interface UseRoomResult {
   room: RoomView | null;
+  floats: Float[];
+  react: (emoji: Reaction) => void;
+  joinTeam: (team: number) => Promise<void>;
+  /** The list the next song comes from, for the player whose turn it is. */
+  pick: (genre: string) => Promise<void>;
   loading: boolean;
   notFound: boolean;
   error: RoomError | null;
@@ -73,6 +92,7 @@ export function useRoom(code: string, tv = false): UseRoomResult {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<RoomError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [floats, setFloats] = useState<Float[]>([]);
 
   const playerIdRef = useRef<string | null>(null);
   const seqRef = useRef(0);
@@ -81,12 +101,19 @@ export function useRoom(code: string, tv = false): UseRoomResult {
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const pollErrorRef = useRef(false);
   const stoppedRef = useRef(false);
+  // The room changed while an action was on its way.
+  const missedRef = useRef(false);
+  const askedAtRef = useRef(0);
 
   const fetchLatest = useCallback(
     async (signal?: AbortSignal) => {
       // An action answers the room itself; a poll beside it could bring back
       // the room from before.
-      if (actingRef.current > 0) return;
+      if (actingRef.current > 0) {
+        missedRef.current = true;
+        return;
+      }
+      askedAtRef.current = performance.now();
       const seq = ++seqRef.current;
       try {
         const next = await getRoom(upperCode, playerIdRef.current, signal, tv);
@@ -125,6 +152,9 @@ export function useRoom(code: string, tv = false): UseRoomResult {
 
     let timer: ReturnType<typeof setInterval> | null = null;
     let controller: AbortController | null = null;
+    let events: EventSource | null = null;
+    const floating = new Set<ReturnType<typeof setTimeout>>();
+    let floated = 0;
 
     const poll = () => {
       if (stoppedRef.current || document.hidden) return;
@@ -135,7 +165,28 @@ export function useRoom(code: string, tv = false): UseRoomResult {
 
     const startPolling = () => {
       if (timer !== null || stoppedRef.current || document.hidden) return;
-      timer = setInterval(poll, POLL_MS);
+      timer = setInterval(() => {
+        const told = events?.readyState === EventSource.OPEN;
+        if (!told || performance.now() - askedAtRef.current > IDLE_POLL_MS)
+          poll();
+        if (stoppedRef.current) stopPolling();
+      }, POLL_MS);
+      events = new EventSource(`/api/bingo/rooms/${upperCode}/events`);
+      events.onmessage = poll;
+      events.addEventListener("react", (e) => {
+        const said = JSON.parse((e as MessageEvent<string>).data) as ReactEvent;
+        const id = floated++;
+        const left = 8 + Math.random() * 80;
+        setFloats((was) => [
+          ...was.slice(1 - FLOATS_MAX),
+          { ...said, id, left },
+        ]);
+        const gone = setTimeout(() => {
+          floating.delete(gone);
+          setFloats((was) => was.filter((f) => f.id !== id));
+        }, FLOAT_MS);
+        floating.add(gone);
+      });
     };
 
     const stopPolling = () => {
@@ -143,6 +194,8 @@ export function useRoom(code: string, tv = false): UseRoomResult {
         clearInterval(timer);
         timer = null;
       }
+      events?.close();
+      events = null;
       controller?.abort();
       controller = null;
     };
@@ -162,6 +215,8 @@ export function useRoom(code: string, tv = false): UseRoomResult {
 
     return () => {
       stopPolling();
+      floating.forEach(clearTimeout);
+      setFloats([]);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [upperCode, fetchLatest]);
@@ -222,9 +277,40 @@ export function useRoom(code: string, tv = false): UseRoomResult {
       } finally {
         actingRef.current -= 1;
         setBusy(false);
+        if (missedRef.current && actingRef.current === 0) {
+          missedRef.current = false;
+          if (!stoppedRef.current) void fetchLatest();
+        }
       }
     },
+    [upperCode, fetchLatest],
+  );
+
+  const reactedRef = useRef(0);
+  const react = useCallback(
+    (emoji: Reaction) => {
+      const player = playerIdRef.current;
+      const now = performance.now();
+      if (!player || now - reactedRef.current < REACT_MS) return;
+      reactedRef.current = now;
+      // One that gets lost is no loss.
+      sendAction(upperCode, { type: "react", player, emoji }).catch(() => {});
+    },
     [upperCode],
+  );
+  const joinTeam = useCallback(
+    async (team: number) => {
+      const player = playerIdRef.current;
+      if (player) await act({ type: "team", player, team });
+    },
+    [act],
+  );
+  const pick = useCallback(
+    async (genre: string) => {
+      const player = playerIdRef.current;
+      if (player) await act({ type: "pick", player, genre });
+    },
+    [act],
   );
 
   const start = useCallback(() => act({ type: "start" }), [act]);
@@ -320,8 +406,20 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     return () => clearTimeout(timer);
   }, [revealIn, fetchLatest]);
 
+  // Nobody tells when a hint is due: ask for it then.
+  const hintIn = room?.hintIn ?? null;
+  useEffect(() => {
+    if (hintIn === null) return;
+    const timer = setTimeout(() => void fetchLatest(), hintIn + 150);
+    return () => clearTimeout(timer);
+  }, [hintIn, fetchLatest]);
+
   return {
     room,
+    floats,
+    react,
+    joinTeam,
+    pick,
     loading,
     notFound,
     error,
