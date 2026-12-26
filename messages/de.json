@@ -416,7 +416,7 @@
         "noPlayers": "Noch niemand da.",
         "you": "du",
         "bingo": "Bingo",
-        "markedCount": "{count}/25",
+        "markedCount": "{count}/{of}",
         "start": "Karten austeilen",
         "waitingForHost": "Sobald alle da sind, teilt der Host die Karten aus.",
         "spin": "Drehen",
@@ -512,13 +512,49 @@
           "easySongs": "Leichte Songs",
           "hardSongs": "Schwere Songs",
           "clipShown": "{seconds} Sekunden pro Song",
-          "startShown": "Zufälliger Start"
+          "startShown": "Zufälliger Start",
+          "teams": "Teams",
+          "teams0": "Keine",
+          "teamsCount": "{count} Teams",
+          "teamsNote": "Ein Team teilt sich eine Karte. Alle raten, und ein richtiger Tipp genügt.",
+          "size": "Karte",
+          "sizeSquares": "{size} mal {size}",
+          "patternLabel": "Was gewinnt",
+          "pattern": {
+            "line": "Eine Reihe",
+            "corners": "Vier Ecken",
+            "cross": "Beide Diagonalen",
+            "full": "Die ganze Karte"
+          },
+          "hints": "Hinweise",
+          "hintsNote": "Fehlen nach 20 und 40 Sekunden noch Tipps, kommt ein Hinweis.",
+          "double": "Doppelt nach einer Niete",
+          "doubleNote": "Hat niemand einen Song erraten, ist der nächste zwei Felder wert.",
+          "pick": "Spieler wählen die Liste",
+          "pickNote": "Nach jedem Song sucht jemand, der zurückliegt, die Liste für den nächsten aus."
         },
         "forget": {
           "ask": "Alle Songs wieder zulassen",
           "confirm": "Damit ist vergessen, welche Songs du an allen Abenden bisher gespielt hast. Alle können wieder drankommen.",
           "yes": "Alle zulassen",
           "no": "Abbrechen"
+        },
+        "team": "Team {n}",
+        "chooseTeam": "Such dir ein Team aus",
+        "teamEmpty": "noch niemand",
+        "double": "Zählt doppelt: Den letzten hatte niemand",
+        "cardDouble": "Richtig, und es zählt doppelt! Kreuz nacheinander zwei der leuchtenden Felder an.",
+        "goal": "Zum Sieg: {pattern}",
+        "react": "Emoji schicken",
+        "timeline": "Alle Tipps auf einer Jahreslinie",
+        "hint": {
+          "label": "Hinweis",
+          "years": "{from} bis {to}"
+        },
+        "pick": {
+          "yours": "Du suchst die Liste für den nächsten Song aus",
+          "waiting": "{name} sucht die Liste für den nächsten Song aus.",
+          "picked": "{name} will für den nächsten Song: {list}"
         }
       },
       "library": {
@@ -612,6 +648,19 @@
         "link": "Auf dem Fernseher zeigen",
         "scan": "Scannen und mitspielen",
         "orType": "Oder {address} öffnen und eingeben:"
+      },
+      "summary": {
+        "won": "Runde {round} geht an {names}",
+        "over": "Runde {round} ist vorbei",
+        "most": "Am meisten richtig",
+        "streak": "Längste Serie",
+        "fastest": "Schnellster richtiger Tipp",
+        "fastestIn": "{name}, {seconds} s, {title}",
+        "everybody": "Hatten alle",
+        "nobody": "Hatte niemand",
+        "all": "Alle {count} Drehs der Runde",
+        "noSong": "Ohne Song",
+        "nobodyGotIt": "niemand"
       }
     }
   },

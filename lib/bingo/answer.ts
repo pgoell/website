@@ -48,19 +48,39 @@ const titles = (title: string): string[] => [
   ...[...title.matchAll(/\((.*?)\)/g)].map((m) => m[1] as string),
 ];
 
-/** The act as written, or one of its names, as in "Macklemore & Ryan Lewis". */
-const artists = (artist: string): string[] => [
-  artist,
-  ...artist.split(/\s*(?:&|,|\band\b)\s*/i),
-];
+/** Last words that name no act by themselves: "Boys", not "Jackson". */
+const GENERIC =
+  /^(band|boys|brothers|club|division|gang|girls|house|machine|mafia|order|people|project|revival|sisters)$/i;
 
-/** A year from a guess: "1984", "84", "80s" or "'07". Null when it is none. */
-export function yearOf(guess: string): number | null {
+/**
+ * The act as written, one of its names, as in "Macklemore & Ryan Lewis" or
+ * "Rihanna feat. Jay-Z", or the last name alone, as in "Michael Jackson".
+ */
+const artists = (artist: string): string[] => {
+  const names = artist.split(
+    /\s*[&,]\s*|\s+\(?(?:and|und|x|vs|feat|ft|featuring)\b\.?\s*/i,
+  );
+  const last = names
+    .map((name) => name.trim().split(/\s+/))
+    .filter((words) => words.length > 1)
+    .map((words) => words.at(-1) as string)
+    .filter((word) => word.length >= 4 && !GENERIC.test(word));
+  return [artist, ...names, ...last];
+};
+
+/**
+ * A year from a guess: "1984", "84", "80s" or "'07". Null when it is none. Two
+ * digits mean the latest such year that is not still to come.
+ */
+export function yearOf(
+  guess: string,
+  now = new Date().getFullYear(),
+): number | null {
   const digits = guess.replace(/\D/g, "");
   if (digits.length === 4) return Number(digits);
   if (digits.length !== 2) return null;
-  // Two digits: the list starts in the fifties.
-  return Number(digits) + (Number(digits) >= 50 ? 1900 : 2000);
+  const year = Math.floor(now / 100) * 100 + Number(digits);
+  return year > now ? year - 100 : year;
 }
 
 /** Whether the guess is right for the colour of the spin. */

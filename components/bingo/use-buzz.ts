@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { gotIt } from "@/lib/bingo/card";
 import type { RoomView } from "@/lib/bingo/types";
 
 /** Android phones only: Safari has no vibration. */
@@ -9,7 +10,8 @@ const buzz = (pattern: number | number[]) => navigator.vibrate?.(pattern);
 /** Lets the phone tell what happens while nobody looks at it. */
 export function useBuzz(room: RoomView | null, party: boolean) {
   const n = room?.spin?.n ?? null;
-  const canMark = room?.song != null && room.me?.canMark === true;
+  const canMark = room?.song != null && (room.me?.open.length ?? 0) > 0;
+  const missed = room?.me != null && gotIt(room.players) === false;
   const near = room?.players.filter((p) => p.needs.length > 0).length ?? null;
   const was = useRef<{ n: number | null; near: number } | null>(null);
 
@@ -23,6 +25,10 @@ export function useBuzz(room: RoomView | null, party: boolean) {
   useEffect(() => {
     if (canMark) buzz([80, 60, 80]);
   }, [canMark]);
+
+  useEffect(() => {
+    if (missed) buzz(350);
+  }, [missed]);
 
   useEffect(() => {
     if (party) buzz([200, 80, 200, 80, 500]);

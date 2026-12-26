@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { sidesOf } from "@/lib/bingo/card";
 import {
   CATEGORY,
   COLORS,
@@ -34,6 +35,19 @@ export function useParty(room: RoomView | null): [boolean, () => void] {
   return [on, () => setOn(false)];
 }
 
+/** The names of some players, or of their teams where there are any. */
+export function useSideNames(): (players: PlayerView[]) => string {
+  const t = useTranslations("games.bingo.room");
+  return (players) =>
+    sidesOf(players)
+      .map(({ team, seats }) =>
+        team === null
+          ? seats.map((seat) => players[seat]?.name)
+          : t("team", { n: team + 1 }),
+      )
+      .join(", ");
+}
+
 /** The bingo, across the whole screen. A press ends it early. */
 export function Party({
   room,
@@ -43,6 +57,7 @@ export function Party({
   onClose: () => void;
 }) {
   const t = useTranslations("games.bingo.room");
+  const names = useSideNames();
   const song = room.song === "hidden" ? null : room.song;
   return (
     <button type="button" className={s.party} onClick={onClose}>
@@ -63,12 +78,7 @@ export function Party({
       </span>
       <span aria-live="assertive" className={s.partyText}>
         <b>{t("bingo")}</b>
-        <strong>
-          {room.players
-            .filter((p) => p.won)
-            .map((p) => p.name)
-            .join(", ")}
-        </strong>
+        <strong>{names(room.players.filter((p) => p.won))}</strong>
         {song && <span>{t("party.song", { title: song.title })}</span>}
       </span>
     </button>
@@ -78,19 +88,22 @@ export function Party({
 /** Who needs one square more, and of which colour, until the round is won. */
 export function OneAway({ players }: { players: PlayerView[] }) {
   const t = useTranslations("games.bingo");
-  const near = players.filter((p) => p.needs.length > 0);
+  const names = useSideNames();
+  const near = sidesOf(players)
+    .map(({ seats }) => seats.map((seat) => players[seat] as PlayerView))
+    .filter(([first]) => (first?.needs.length ?? 0) > 0);
   if (near.length === 0 || players.some((p) => p.won)) return null;
   return (
     <ul className={s.near} aria-live="polite">
-      {near.map((p, i) => (
+      {near.map((side, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
         <li key={i}>
           <strong>
-            {p.me
+            {side.some((p) => p.me)
               ? t("room.oneAway.you")
-              : t("room.oneAway.other", { name: p.name })}
+              : t("room.oneAway.other", { name: names(side) })}
           </strong>
-          {p.needs.map((color) => (
+          {side[0]?.needs.map((color) => (
             <span key={color} data-color={color}>
               {t(`short.${CATEGORY[color]}`)}
             </span>

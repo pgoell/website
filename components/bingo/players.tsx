@@ -10,7 +10,7 @@ const verdict = (player: PlayerView) =>
 /** Who plays, what they guessed, and the appeals. */
 export function Players({
   players,
-  playing,
+  squares,
   guesses = false,
   onJudge,
   onAppeal,
@@ -18,7 +18,8 @@ export function Players({
   onKick,
 }: {
   players: PlayerView[];
-  playing: boolean;
+  /** How many squares a card has; null in the lobby, before there are any. */
+  squares: number | null;
   /** The guesses show, and who is right does not yet. */
   guesses?: boolean;
   /** For the host: take a player's seat away. */
@@ -47,7 +48,14 @@ export function Players({
               <span className={s.name}>
                 {player.name}
                 {player.me && <small>{t("you")}</small>}
-                {player.answered && <small>{t("answered")}</small>}
+                {player.team !== null && (
+                  <small className={s.teamTag}>
+                    {t("team", { n: player.team + 1 })}
+                  </small>
+                )}
+                {player.answered && (
+                  <small>{player.answer ?? t("answered")}</small>
+                )}
                 {player.joker && (
                   <small className={s.jokerTag}>
                     {t("jokerPlayed", {
@@ -56,10 +64,10 @@ export function Players({
                   </small>
                 )}
               </span>
-              {playing && (
+              {squares !== null && (
                 <span className={s.count}>
                   {player.bingo && <b className={s.won}>{t("bingo")}</b>}
-                  {t("markedCount", { count: player.marked })}
+                  {t("markedCount", { count: player.marked, of: squares })}
                 </span>
               )}
               {onKick && !player.me && (

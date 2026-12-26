@@ -20,9 +20,16 @@ export const CATEGORY = {
 } as const satisfies Record<Color, string>;
 export type Category = (typeof CATEGORY)[Color];
 
-/** A card is 5 by 5, row by row, five squares of each colour. */
-export const SIZE = 5;
+/** A card is a square of this many squares a side, as evenly coloured as it goes. */
+export const SIZES = [3, 4, 5] as const;
+export type Size = (typeof SIZES)[number];
+/** The squares, row by row. */
 export type Card = Color[];
+/** What makes a bingo: five in a line, the corners, both diagonals, all. */
+export const PATTERNS = ["line", "corners", "cross", "full"] as const;
+export type Pattern = (typeof PATTERNS)[number];
+/** How many teams; 0 is everyone for themselves. */
+export const TEAMS = [0, 2, 3, 4, 5, 6] as const;
 /** One flag per square of the card, in the same order. */
 export type Marks = boolean[];
 
@@ -36,6 +43,11 @@ export const ANSWER_MAX = 60;
 export const COUNTDOWN_MS = 5000;
 /** How long the others have once a player with a guess hurries them. */
 export const HURRY_MS = 10000;
+/** How long a song has played when each of its hints comes. */
+export const HINTS_MS = [20000, 40000] as const;
+/** What a player can send across every screen in the room. */
+export const REACTIONS = ["😂", "🔥", "👏", "😱", "❤️", "🙈"] as const;
+export type Reaction = (typeof REACTIONS)[number];
 
 /** A list of songs to play from, kept in the database (`bingo.genre`). */
 export interface Genre {
@@ -82,6 +94,20 @@ export interface Rules {
   closest: boolean;
   /** Once a round each player may guess another colour than the spin's. */
   joker: boolean;
+  /** While a song goes unguessed, hints come at `HINTS_MS`. */
+  hints: boolean;
+  /** After a song nobody got, the next one is worth two squares. */
+  double: boolean;
+  /** After each song, one player who is behind picks the list of the next. */
+  pick: boolean;
+  /** These three hold for a whole round, so they change only in the lobby. */
+  pattern: Pattern;
+  size: Size;
+  /**
+   * A team shares one card. Everyone in it guesses, and one right guess is
+   * enough for the team's square.
+   */
+  teams: (typeof TEAMS)[number];
 }
 export const RULES: Rules = {
   start: "beginning",
@@ -89,6 +115,12 @@ export const RULES: Rules = {
   level: "mixed",
   closest: false,
   joker: false,
+  hints: true,
+  double: true,
+  pick: false,
+  pattern: "line",
+  size: 5,
+  teams: 0,
 };
 
 export type Phase = "lobby" | "playing";
@@ -120,9 +152,11 @@ export interface Appeal {
 /** A player as the others see them. */
 export interface PlayerView {
   name: string;
+  /** Their team, from 0, or null when everyone plays alone. */
+  team: number | null;
   /** How many squares they have marked. */
   marked: number;
-  /** A full row, column or diagonal. */
+  /** Their card has what the rules ask for (`Pattern`). */
   bingo: boolean;
   /** Rounds won in this room, and whether the current one is among them. */
   wins: number;
@@ -133,7 +167,7 @@ export interface PlayerView {
   me: boolean;
   /** They have typed a guess for the song of this spin. */
   answered: boolean;
-  /** Their guess, once the song is revealed. */
+  /** Their guess, once the song is revealed; their team sees it before. */
   answer: string | null;
   /**
    * Whether the guess is right, once the song is revealed: the host's
@@ -151,15 +185,19 @@ export interface PlayerView {
   appeal: Appeal | null;
 }
 
-/** The asking player's own card. Null in the lobby, before cards are dealt. */
+/**
+ * The asking player's card, which a team has in common. Null in the lobby,
+ * before cards are dealt.
+ */
 export interface MyCard {
   card: Card;
   marks: Marks;
   /**
-   * False before a spin, while its song is still hidden, after a wrong
-   * guess, and once they marked a square for it.
+   * The colours of the squares they may mark now. Empty before a spin, while
+   * its song is still hidden, after a wrong guess, and once all squares it is
+   * worth are marked. In a team, the colours its right guesses were for.
    */
-  canMark: boolean;
+  open: Color[];
   /** The colour they guess and mark for this spin, joker included. */
   color: Color | null;
   /** They may play their joker on this spin. */
@@ -170,23 +208,33 @@ export interface MyCard {
 
 /** What only the big screen shows, which everyone looks at anyway. */
 export interface TvView {
-  /** Counts the rounds dealt; 0 before the first. */
-  round: number;
   /** Every player's card, in the order of `players`. Null in the lobby. */
   cards: ({ card: Card; marks: Marks } | null)[];
-  /** The spins of this round that are over, latest first. */
-  heard: {
-    color: Color;
-    /** Null for a spin without music. */
-    song: Song | null;
-    /** The seats of those who got it. */
-    right: number[];
-  }[];
+}
+
+/** A spin that is over. */
+export interface Heard {
+  color: Color;
+  /** Null for a spin without music. */
+  song: Song | null;
+  /** The seats of those who got it. */
+  right: number[];
+  /** Nobody who played then missed it. */
+  all: boolean;
+  /** The first right guess: whose, and how long after the song began. */
+  fastest: { seat: number; ms: number } | null;
 }
 
 /**
+ * Help with the song that plays, for the colour the asker guesses: the shape
+ * of a name ("B••••• J•••"), or the years it is from, both included.
+ */
+export type Hint = { letters: string } | { from: number; to: number };
+
+/**
  * `GET /api/bingo/rooms/{code}?player={playerId}`: the room as one player
- * sees it. Polled every 1.5 seconds. 404 `{ error }` when there is no such
+ * sees it. Asked for on every event of the room, and polled every 1.5 seconds
+ * while there is no event stream. 404 `{ error }` when there is no such
  * room. `player` is optional: without it (or with an unknown id) `me` is null.
  * With `tv=1`, for the big screen, `tv` is filled in; otherwise it is null.
  */
@@ -207,6 +255,22 @@ export interface RoomView {
    * runs: it starts when every player has guessed or the host says so.
    */
   revealIn: number | null;
+  /** The latest hint for the hidden song, and milliseconds until the next. */
+  hint: Hint | null;
+  hintIn: number | null;
+  /** Where the cover of the revealed song is, on this site. */
+  cover: string | null;
+  /** This spin is worth two squares, because nobody got the last song. */
+  double: boolean;
+  /**
+   * Who picks the list of the next song, by seat, and what they picked. Null
+   * until the song is revealed, and where the rules do not have it.
+   */
+  pick: { seat: number; genre: string | null } | null;
+  /** Counts the rounds dealt; 0 before the first. */
+  round: number;
+  /** The spins of this round that are over, latest first. */
+  heard: Heard[];
   /** Every song list there is, and the ids of those the host plays from. */
   genreList: RoomGenre[];
   genres: string[];
@@ -231,7 +295,8 @@ export interface CreateResponse {
 /**
  * `POST /api/bingo/rooms/{code}/join` with `{ name }`: take a seat. Answers
  * `{ playerId }`, a secret the browser keeps in localStorage and sends with
- * every later call. Joining a game that already plays deals a card at once.
+ * every later call. Joining a game that already plays deals a card at once,
+ * or shares that of the smallest team.
  * 400 on a bad name, 409 when the room is full.
  */
 export interface JoinRequest {
@@ -254,7 +319,13 @@ export interface JoinResponse {
  *   does.
  * - `genres` (host): the genres to play from, at least one.
  * - `decades` (host): the decades to play from, for all lists and per list.
- * - `rules` (host): how the room plays.
+ * - `rules` (host): how the room plays. While a round plays, its pattern, card
+ *   size and teams stay as they were.
+ * - `team` (a player, in the lobby of a room with teams): join this team.
+ * - `pick` (the player whose turn it is, or their team, until the next spin):
+ *   the next song comes from this list.
+ * - `react` (a player): send an emoji across every screen. It is not kept:
+ *   whoever listens to the room's events gets it, once.
  * - `spin` (host, while playing): pick a colour at random. With `music` also
  *   pick a song of the chosen genres and decades, one the host has not played
  *   before while there are any (`draw.ts`).
@@ -280,11 +351,9 @@ export interface JoinResponse {
  *   ask the others to let it count. Once per spin.
  * - `vote` (another player, while that appeal is open): their vote on the
  *   appeal of the player in seat `seat`. It can be changed until all voted.
- * - `mark` (a player, while playing): mark square `cell` (0 to 24). Allowed
- *   when the square has the colour of the current spin, is not marked yet, the
- *   player has not marked for this spin, and, when the spin has a song, it is
- *   revealed and their guess was right. Without a song players judge
- *   themselves.
+ * - `mark` (a player, while playing): mark square `cell`, counted from 0.
+ *   Allowed when it is not marked yet and has one of the colours open to them
+ *   (`MyCard.open`). Without a song players judge themselves.
  *
  * 403 when the asker may not do it, 409 when the rules forbid it.
  */
@@ -304,9 +373,22 @@ export type Action =
   | { type: "answer"; player: string; text: string }
   | { type: "judge"; seat: number; right: boolean }
   | { type: "hurry"; player: string }
+  | { type: "team"; player: string; team: number }
+  | { type: "pick"; player: string; genre: string }
+  | { type: "react"; player: string; emoji: Reaction }
   | { type: "appeal"; player: string }
   | { type: "vote"; player: string; seat: number; vote: Vote }
   | { type: "mark"; player: string; cell: number };
+
+/**
+ * `GET /api/bingo/rooms/{code}/events`: server-sent events, for as long as
+ * someone looks at the room. An unnamed event says that the room changed, so
+ * ask for it again; `react` carries an emoji as JSON.
+ */
+export interface ReactEvent {
+  name: string;
+  emoji: Reaction;
+}
 
 export interface ApiError {
   error: string;

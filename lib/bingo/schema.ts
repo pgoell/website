@@ -165,6 +165,25 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
     PRIMARY KEY (song_id, color)
   );
   `,
+  `
+  ALTER TABLE bingo.room
+    -- When the song of this spin first played; its hints count from here.
+    ADD COLUMN play_at timestamptz,
+    -- This spin is worth two squares.
+    ADD COLUMN double boolean NOT NULL DEFAULT false,
+    -- Whose turn it is to pick the list of the next song, and their pick.
+    ADD COLUMN picker uuid,
+    ADD COLUMN pick text;
+  ALTER TABLE bingo.player
+    -- Counted from 0. In the lobby only what they chose themselves.
+    ADD COLUMN team integer,
+    -- Squares marked for the spin in marked_spin.
+    ADD COLUMN marked_times integer NOT NULL DEFAULT 1,
+    -- When they sent the guess that stands.
+    ADD COLUMN answer_at timestamptz;
+  -- The picture on Spotify, looked up when the song first plays.
+  ALTER TABLE bingo.song ADD COLUMN cover text;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

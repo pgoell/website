@@ -416,7 +416,7 @@
         "noPlayers": "Nobody here yet.",
         "you": "you",
         "bingo": "Bingo",
-        "markedCount": "{count}/25",
+        "markedCount": "{count}/{of}",
         "start": "Deal the cards",
         "waitingForHost": "The host deals the cards once everyone is in.",
         "spin": "Spin",
@@ -512,13 +512,49 @@
           "easySongs": "Easy songs",
           "hardSongs": "Hard songs",
           "clipShown": "{seconds} seconds of each song",
-          "startShown": "Random start"
+          "startShown": "Random start",
+          "teams": "Teams",
+          "teams0": "None",
+          "teamsCount": "{count} teams",
+          "teamsNote": "A team shares one card. Everyone guesses, and one right guess is enough.",
+          "size": "Card",
+          "sizeSquares": "{size} by {size}",
+          "patternLabel": "What wins",
+          "pattern": {
+            "line": "A line",
+            "corners": "Four corners",
+            "cross": "Both diagonals",
+            "full": "The whole card"
+          },
+          "hints": "Hints",
+          "hintsNote": "After 20 and 40 seconds without everyone's guess comes a hint.",
+          "double": "Double after a miss",
+          "doubleNote": "When nobody gets a song, the next one is worth two squares.",
+          "pick": "Players pick the list",
+          "pickNote": "After each song, a player who is behind picks the list for the next one."
         },
         "forget": {
           "ask": "Allow all songs again",
           "confirm": "This forgets which songs you have played, on every evening so far. All of them can come again.",
           "yes": "Allow all",
           "no": "Cancel"
+        },
+        "team": "Team {n}",
+        "chooseTeam": "Pick your team",
+        "teamEmpty": "nobody yet",
+        "double": "Counts twice: nobody got the last one",
+        "cardDouble": "Right, and it counts twice! Cross off two of the lit squares, one by one.",
+        "goal": "To win: {pattern}",
+        "react": "Send an emoji",
+        "timeline": "All guesses on a line of years",
+        "hint": {
+          "label": "Hint",
+          "years": "{from} to {to}"
+        },
+        "pick": {
+          "yours": "You pick the list for the next song",
+          "waiting": "{name} picks the list for the next song.",
+          "picked": "{name} picked for the next song: {list}"
         }
       },
       "library": {
@@ -612,6 +648,19 @@
         "link": "Show on a TV",
         "scan": "Scan to join",
         "orType": "Or open {address} and type"
+      },
+      "summary": {
+        "won": "Round {round} goes to {names}",
+        "over": "Round {round} is over",
+        "most": "Most right",
+        "streak": "Longest streak",
+        "fastest": "Fastest right guess",
+        "fastestIn": "{name}, {seconds} s, {title}",
+        "everybody": "Everyone got",
+        "nobody": "Nobody got",
+        "all": "All {count} spins of the round",
+        "noSong": "Without a song",
+        "nobodyGotIt": "nobody"
       }
     }
   },

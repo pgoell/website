@@ -123,6 +123,51 @@
 .count p {
   font-size: calc(var(--u) * 15);
 }
+.cover {
+  z-index: 2;
+  position: absolute;
+  inset: 0;
+  background: #050606 center / contain no-repeat;
+  animation: cover 0.6s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+@keyframes cover {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+.stage figure {
+  --step: calc(var(--u) * 1.7);
+  flex: none;
+  width: 100%;
+  font-size: calc(var(--u) * 1.2);
+}
+.stage figure b {
+  font-size: calc(var(--u) * 1.8);
+}
+/* Room for the line of years. */
+.stage:has(figure) {
+  gap: calc(var(--u) * 1.2);
+}
+.stage:has(figure) .dial {
+  width: calc(var(--u) * 18);
+}
+.stage:has(figure) .now {
+  min-height: 0;
+}
+.stage .now p {
+  font-size: calc(var(--u) * 1.2);
+}
+.tv .double {
+  font-size: calc(var(--u) * 1.25);
+}
+.stage .now p span {
+  font-size: calc(var(--u) * 1.1);
+}
+.stage .now p b,
+.stage .now p b[data-letters] {
+  font-size: calc(var(--u) * 2.4);
+}
 .now {
   display: flex;
   flex-direction: column;
@@ -207,7 +252,7 @@
   width: calc(var(--u) * var(--card));
   height: calc(var(--u) * var(--card));
   display: grid;
-  grid-template: repeat(5, 1fr) / repeat(5, 1fr);
+  grid-template: repeat(var(--size), 1fr) / repeat(var(--size), 1fr);
   gap: 6%;
 }
 .tiles .mini {
@@ -239,6 +284,28 @@
 .who small {
   color: var(--dim);
   font: 400 calc(var(--u) * 1.1) / 1.2 var(--mono);
+}
+.mates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+.tile .mates em {
+  position: static;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  font-size: calc(var(--u) * 1.15);
+}
+.tile .mates em[data-state] {
+  background: var(--ink);
+  color: #050606;
+}
+.tile .mates em[data-state="right"] {
+  background: var(--af);
+}
+.tile .mates em[data-state="wrong"] {
+  background: #ff7a66;
 }
 .tiles[data-size="m"] .tile {
   padding: calc(var(--u) * 0.6);
@@ -366,6 +433,48 @@
   color: var(--af);
   font: 600 calc(var(--u) * 7) / 1 var(--hud);
   letter-spacing: 0.12em;
+}
+/* After a round its summary takes the room; the way in gets smaller. */
+.join[data-after] {
+  gap: calc(var(--u) * 1.4);
+}
+.join[data-after] h1 {
+  font-size: calc(var(--u) * 3.4);
+}
+.join[data-after] .qr {
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 11);
+}
+.join[data-after] .code {
+  font-size: calc(var(--u) * 4);
+}
+.join section {
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 1.4);
+}
+.join section h2 {
+  font-size: calc(var(--u) * 2.6);
+}
+.join section dl {
+  gap: calc(var(--u) * 0.9);
+}
+.join section dl > div {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 13) minmax(0, 1fr);
+  align-items: baseline;
+}
+.join section dt {
+  margin: 0;
+  font-size: calc(var(--u) * 1);
+}
+.join section dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(var(--u) * 1.5);
+}
+.lobby > * {
+  min-width: 0;
 }
 .seats {
   display: flex;
