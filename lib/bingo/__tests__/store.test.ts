@@ -5,12 +5,13 @@ import list from "../songs.json";
 import {
   act,
   createRoom,
+  dropSong,
   isHost,
   joinRoom,
-  songToPlay,
+  songToPlay as trackToPlay,
   viewRoom,
 } from "../store";
-import { PLAYERS_MAX, type RoomView } from "../types";
+import { type Color, PLAYERS_MAX, type RoomView, RULES } from "../types";
 
 // A throwaway database of its own, as in lib/trips. Never the shared one.
 const url = process.env.TEST_DATABASE_URL;
@@ -44,6 +45,9 @@ const songOf = (id: string) => {
     : null;
 };
 
+const songToPlay = async (sql: Sql, code: string) =>
+  (await trackToPlay(sql, code))?.id ?? null;
+
 describe.skipIf(!url)("bingo rooms in Postgres", () => {
   let sql: Sql;
   let code: string;
@@ -56,7 +60,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
   const view = async (player: string | null, email: string | null = null) =>
     (await viewRoom(sql, code, player, email)) as RoomView;
   const spun = async (player: string) => {
-    await act(sql, code, { type: "spin" }, HOST);
+    await act(sql, code, { type: "spin", music: false }, HOST);
     const v = await view(player);
     return { v, color: v.spin?.color };
   };
@@ -88,6 +92,9 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     answered: false,
     answer: null,
     right: null,
+    closest: false,
+    joker: null,
+    needs: [],
     appeal: null,
   };
 
@@ -112,7 +119,9 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       })),
       genres: GENRES.map((g) => g.id),
       decades: { all: [], lists: {} },
+      rules: RULES,
       songs: list.length,
+      fresh: list.length,
       me: null,
       tv: null,
     });
@@ -132,16 +141,18 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
 
   it("lets only the host start and spin", async () => {
     const ana = await join("Ana");
-    expect(await act(sql, code, { type: "spin" }, HOST)).toBe("refused");
+    expect(await act(sql, code, { type: "spin", music: false }, HOST)).toBe(
+      "refused",
+    );
     expect(await act(sql, code, { type: "start" }, null)).toBe("forbidden");
     expect(await act(sql, code, { type: "start" }, "ana@x.de")).toBe(
       "forbidden",
     );
     expect(await act(sql, "ZZZZ", { type: "start" }, HOST)).toBe("missing");
     expect(await act(sql, code, { type: "start" }, HOST)).toBeNull();
-    expect(await act(sql, code, { type: "spin" }, "ana@x.de")).toBe(
-      "forbidden",
-    );
+    expect(
+      await act(sql, code, { type: "spin", music: false }, "ana@x.de"),
+    ).toBe("forbidden");
 
     const v = await view(ana);
     expect(v.phase).toBe("playing");
@@ -152,7 +163,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     const { v: after } = await spun(ana);
     expect(after.spin?.n).toBe(1);
     expect(after.me?.canMark).toBe(true);
-    await act(sql, code, { type: "spin" }, HOST);
+    await act(sql, code, { type: "spin", music: false }, HOST);
     expect((await view(ana)).spin?.n).toBe(2);
   });
 
@@ -260,7 +271,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     await act(sql, code, { type: "start" }, HOST);
     await act(sql, code, { type: "genres", genres: ["deutsch"] }, HOST);
     expect(await act(sql, code, { type: "reveal" }, HOST)).toBe("refused");
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     const id = (await songToPlay(sql, code)) as string;
     const song = songOf(id);
     const guess = (player: string, text: string) =>
@@ -294,7 +305,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     const ana = await join("Ana");
     const ben = await join("Ben");
     await act(sql, code, { type: "start" }, HOST);
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     const song = songOf((await songToPlay(sql, code)) as string);
     const color = (await view(ana)).spin?.color;
     const right =
@@ -346,7 +357,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     const ben = await join("Ben");
     const cem = await join("Cem");
     await act(sql, code, { type: "start" }, HOST);
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     const appeal = (player: string) =>
       act(sql, code, { type: "appeal", player }, null);
     const vote = (player: string, seat: number, v: "yes" | "no" | "pass") =>
@@ -393,7 +404,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     // The host has the last word, and a new spin clears it all.
     await act(sql, code, { type: "judge", seat: 0, right: false }, HOST);
     expect((await view(ana)).players[0]?.right).toBe(false);
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     expect((await view(ana)).players.map((p) => p.appeal)).toEqual([
       null,
       null,
@@ -408,7 +419,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     expect((await view(ana)).tv).toBeNull();
     await act(sql, code, { type: "start" }, HOST);
 
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     const song = songOf((await songToPlay(sql, code)) as string);
     await act(sql, code, { type: "answer", player: ana, text: "x" }, null);
     expect(JSON.stringify(await tv())).not.toContain(song?.title);
@@ -416,7 +427,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     await act(sql, code, { type: "judge", seat: 0, right: true }, HOST);
     expect((await view(ana)).players.map((p) => p.points)).toEqual([1, 0]);
 
-    await act(sql, code, { type: "spin" }, HOST);
+    await act(sql, code, { type: "spin", music: false }, HOST);
     const after = await tv();
     expect(after?.round).toBe(1);
     expect(after?.cards[0]?.card).toEqual((await view(ana)).me?.card);
@@ -460,7 +471,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     const ana = await join("Ana");
     const ben = await join("Ben");
     await act(sql, code, { type: "start" }, HOST);
-    await act(sql, code, { type: "spin" }, HOST);
+    await act(sql, code, { type: "spin", music: false }, HOST);
     for (const action of [
       { type: "lobby", keep: true },
       { type: "kick", seat: 0 },
@@ -494,7 +505,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     const ana = await join("Ana");
     const ben = await join("Ben");
     await act(sql, code, { type: "start" }, HOST);
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     const hurry = (player: string) =>
       act(sql, code, { type: "hurry", player }, null);
     const guess = (player: string) =>
@@ -523,7 +534,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
   it("lets the host start the countdown before everyone has guessed", async () => {
     await join("Ana");
     await act(sql, code, { type: "start" }, HOST);
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     expect(await act(sql, code, { type: "reveal" }, HOST)).toBeNull();
     expect((await view(null)).revealIn).toBeGreaterThan(3000);
     await pass();
@@ -539,12 +550,12 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     expect((await view(null)).genres).toEqual(["oldies"]);
     const heard = new Set<string>();
     for (let i = 0; i < 12; i++) {
-      await act(sql, code, { type: "spin", device: "d" }, HOST);
+      await act(sql, code, { type: "spin", music: true }, HOST);
       heard.add((await songToPlay(sql, code)) as string);
     }
     expect(heard.size).toBe(12);
 
-    await act(sql, code, { type: "spin" }, HOST);
+    await act(sql, code, { type: "spin", music: false }, HOST);
     expect((await view(null)).song).toBeNull();
   });
 
@@ -580,7 +591,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       ),
     );
     for (let i = 0; i < 10; i++) {
-      await act(sql, code, { type: "spin", device: "d" }, HOST);
+      await act(sql, code, { type: "spin", music: true }, HOST);
       const id = await songToPlay(sql, code);
       const drawn = list.find((s) => s.id === id);
       expect(drawn && from(drawn, drawn.genre === "pop" ? 1980 : 1990)).toBe(
@@ -602,7 +613,191 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       INSERT INTO bingo.song_genre (song_id, genre_id) VALUES (${id}, 'rock')`;
     await act(sql, code, { type: "start" }, HOST);
     await act(sql, code, { type: "genres", genres: ["rock"] }, HOST);
-    await act(sql, code, { type: "spin", device: "d" }, HOST);
+    await act(sql, code, { type: "spin", music: true }, HOST);
     expect(await songToPlay(sql, code)).toBe(id);
+  });
+
+  const rules = (part: Partial<typeof RULES>) =>
+    act(sql, code, { type: "rules", rules: { ...RULES, ...part } }, HOST);
+  /** Spins with music, then makes it this colour. */
+  const spinTo = async (color: Color) => {
+    await act(sql, code, { type: "spin", music: true }, HOST);
+    await sql`UPDATE bingo.room SET spin_color = ${color} WHERE code = ${code}`;
+    return songOf((await songToPlay(sql, code)) as string) as {
+      title: string;
+      artist: string;
+      year: number;
+    };
+  };
+  const answer = (player: string, text: string | number) =>
+    act(sql, code, { type: "answer", player, text: String(text) }, null);
+
+  it("lets the nearest year count when nobody has it, if the rules say so", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    await join("Cem");
+    await act(sql, code, { type: "start" }, HOST);
+    const rights = async () =>
+      (await view(ana)).players.map((p) => [p.right, p.closest]);
+
+    let song = await spinTo("pink");
+    await answer(ana, song.year + 2);
+    await answer(ben, song.year - 5);
+    await pass();
+    expect(await rights()).toEqual(Array(3).fill([false, false]));
+
+    await rules({ closest: true });
+    expect(await rights()).toEqual([
+      [true, true],
+      [false, false],
+      [false, false],
+    ]);
+    expect((await view(ana)).me?.canMark).toBe(true);
+    // The host's no stands, and the next one is nearest.
+    await act(sql, code, { type: "judge", seat: 0, right: false }, HOST);
+    expect(await rights()).toEqual([
+      [false, false],
+      [true, true],
+      [false, false],
+    ]);
+
+    // Someone has it, so near is not enough; the other colours stay strict.
+    song = await spinTo("pink");
+    await answer(ana, song.year + 1);
+    await answer(ben, song.year);
+    await pass();
+    expect((await rights()).map(([right]) => right)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    song = await spinTo("blue");
+    await answer(ana, song.year + 4);
+    await pass();
+    expect((await rights())[0]).toEqual([false, false]);
+  });
+
+  it("swaps the colour for one player with a joker, once a round", async () => {
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    await act(sql, code, { type: "start" }, HOST);
+    const joker = (player: string, color: Color) =>
+      act(sql, code, { type: "joker", player, color }, null);
+    let song = await spinTo("green");
+    expect(await joker(ana, "yellow")).toBe("refused");
+
+    await rules({ joker: true });
+    expect((await view(ana)).me?.joker).toBe(true);
+    await answer(ana, "no idea");
+    expect(await joker(ana, "green")).toBe("refused");
+    expect(await joker(ana, "yellow")).toBeNull();
+    const swapped = await view(ana);
+    expect(swapped.me).toMatchObject({
+      color: "yellow",
+      joker: false,
+      answer: null,
+    });
+    expect(swapped.players.map((p) => p.joker)).toEqual(["yellow", null]);
+
+    await answer(ana, song.artist);
+    await answer(ben, song.title);
+    await pass();
+    expect((await view(ana)).players.map((p) => p.right)).toEqual([true, true]);
+    const card = (await view(ana)).me?.card ?? [];
+    const mark = (color: Color) =>
+      act(
+        sql,
+        code,
+        { type: "mark", player: ana, cell: card.indexOf(color) },
+        null,
+      );
+    expect(await mark("green")).toBe("refused");
+    expect(await mark("yellow")).toBeNull();
+
+    song = await spinTo("green");
+    expect((await view(ana)).me?.color).toBe("green");
+    expect(await joker(ana, "blue")).toBe("refused");
+    await act(sql, code, { type: "start" }, HOST);
+    await spinTo("green");
+    expect(await joker(ana, "blue")).toBeNull();
+  });
+
+  it("plays songs in the next room that the host has not had", async () => {
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "genres", genres: ["oldies"] }, HOST);
+    const { songs, fresh } = await view(null);
+    expect(fresh).toBe(songs);
+    const half = Math.ceil(songs / 2);
+    const drawn = new Set<string | null>();
+    const spins = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        await act(sql, code, { type: "spin", music: true }, HOST);
+        drawn.add(await songToPlay(sql, code));
+      }
+    };
+    await spins(half);
+    expect((await view(null)).fresh).toBe(songs - half);
+    // Spotify failed: the song is still to come.
+    const lost = (await songToPlay(sql, code)) as string;
+    await dropSong(sql, code, lost);
+    expect((await view(null)).song).toBeNull();
+    expect((await view(null)).fresh).toBe(songs - half + 1);
+    drawn.delete(lost);
+
+    code = await createRoom(sql, HOST);
+    await act(sql, code, { type: "start" }, HOST);
+    await act(sql, code, { type: "genres", genres: ["oldies"] }, HOST);
+    await spins(songs - half + 1);
+    expect(drawn.size).toBe(songs);
+    // All had: it starts over instead of falling silent.
+    await spins(1);
+    expect(await songToPlay(sql, code)).not.toBeNull();
+
+    code = await createRoom(sql, "alicia@x.de");
+    await act(sql, code, { type: "genres", genres: ["oldies"] }, "alicia@x.de");
+    expect((await view(null)).fresh).toBe(songs);
+  });
+
+  it("keeps a song that will not replay once someone has guessed", async () => {
+    const ana = await join("Ana");
+    await act(sql, code, { type: "start" }, HOST);
+    const play = (email: string | null) =>
+      act(sql, code, { type: "play", device: "d" }, email);
+    expect(await play(HOST)).toBe("refused");
+    await spinTo("blue");
+    expect(await play("ana@x.de")).toBe("forbidden");
+    expect(await play(HOST)).toBeNull();
+    await answer(ana, 1990);
+    await dropSong(sql, code, (await songToPlay(sql, code)) as string);
+    expect((await view(ana)).song).toBe("hidden");
+  });
+
+  it("counts once per spin who got a song", async () => {
+    const ana = await join("Ana");
+    await join("Ben");
+    await act(sql, code, { type: "start" }, HOST);
+    const song = await spinTo("yellow");
+    const id = await songToPlay(sql, code);
+    await answer(ana, song.artist);
+    await pass();
+    await act(sql, code, { type: "lobby", keep: true }, HOST);
+    await act(sql, code, { type: "start" }, HOST);
+    // Never revealed: says nothing about the song.
+    await spinTo("blue");
+    await act(sql, code, { type: "close" }, HOST);
+    expect([...(await sql`SELECT * FROM bingo.result`)]).toEqual([
+      { song_id: id, color: "yellow", asked: 2, got: 1 },
+    ]);
+  });
+
+  it("starts at a random point only when the rules say so", async () => {
+    await act(sql, code, { type: "start" }, HOST);
+    await spinTo("blue");
+    expect((await trackToPlay(sql, code))?.startMs).toBe(0);
+    await rules({ start: "random" });
+    await spinTo("blue");
+    expect((await trackToPlay(sql, code))?.startMs).toBeGreaterThanOrEqual(
+      20_000,
+    );
   });
 });

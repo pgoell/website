@@ -439,9 +439,8 @@
           "error": "Spotify did not connect. The login may be missing the permission to play."
         },
         "reveal": "Reveal",
-        "listening": "Listen and type your guess. The song shows once everyone is in.",
+        "listening": "Listen and make your guess. The song shows once everyone is in.",
         "cardListen": "Listen and guess. A right guess crosses off a square.",
-        "guessYear": "Year",
         "guessText": "Your guess",
         "lockIn": "Lock in",
         "change": "Change",
@@ -471,7 +470,50 @@
         "decadesPerList": "Other decades for single lists",
         "asAbove": "As above",
         "songs": "{count, plural, one {1 song fits} other {# songs fit}}",
-        "noSongs": "No song fits. Choose more decades or lists."
+        "noSongs": "No song fits. Choose more decades or lists.",
+        "closest": "nearest",
+        "jokerPlayed": "joker: {category}",
+        "guessesIn": "The guesses are in…",
+        "chooseDecade": "First the decade",
+        "chooseYear": "Then the year",
+        "hearAgain": "Hear it again",
+        "songsAndRules": "Songs and rules",
+        "fresh": "{count} of them you have not played yet",
+        "joker": {
+          "play": "Play your joker",
+          "choose": "Once a round: guess something else about this song.",
+          "keep": "Keep the joker",
+          "mine": "Your joker is on this one."
+        },
+        "oneAway": {
+          "you": "You are one away",
+          "other": "{name} is one away"
+        },
+        "party": {
+          "song": "{title} plays on for you"
+        },
+        "rules": {
+          "start": "Songs start",
+          "startBeginning": "At the beginning",
+          "startRandom": "At a random point",
+          "clip": "Songs play for",
+          "clip0": "As long as it takes",
+          "clipSeconds": "{seconds} seconds",
+          "level": "Difficulty",
+          "levelMixed": "Mixed",
+          "levelEasy": "Easy",
+          "levelHard": "Hard",
+          "levelNote": "Goes by how often people got a song right. It gets better with every game.",
+          "extra": "Extra rules",
+          "closest": "Nearest year counts",
+          "closestNote": "When nobody has the exact year, the nearest guess gets the square.",
+          "joker": "Joker",
+          "jokerNote": "Once a round everyone may swap the colour they guess.",
+          "easySongs": "Easy songs",
+          "hardSongs": "Hard songs",
+          "clipShown": "{seconds} seconds of each song",
+          "startShown": "Random start"
+        }
       },
       "library": {
         "title": "Song lists",
@@ -538,7 +580,8 @@
         "showMore": "Show more ({count} left)",
         "acceptAll": "Accept all {count}",
         "cancel": "Cancel",
-        "changeLists": "Change lists"
+        "changeLists": "Change lists",
+        "got": "{got} of {asked} got it"
       },
       "player": {
         "label": "Player",

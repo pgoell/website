@@ -23,7 +23,11 @@ export async function readLibrary(sql: Sql, admin: boolean): Promise<Library> {
   const genres = await sql<Genre[]>`
     SELECT id, name FROM bingo.genre ORDER BY created_at, id`;
   const songs = await sql<LibrarySong[]>`
-    SELECT id, title, artist, year, array_agg(genre_id) AS genres
+    SELECT id, title, artist, year, array_agg(genre_id) AS genres,
+      coalesce((SELECT sum(asked) FROM bingo.result WHERE song_id = id), 0)::int
+        AS asked,
+      coalesce((SELECT sum(got) FROM bingo.result WHERE song_id = id), 0)::int
+        AS got
     FROM bingo.song JOIN bingo.song_genre ON song_id = id
     GROUP BY id ORDER BY year, artist, title`;
   const suggestions = admin

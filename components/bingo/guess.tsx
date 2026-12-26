@@ -10,9 +10,61 @@ const HAND_IN_MS = 700;
 
 const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
 
+/** A year in two taps, without a keyboard over half the phone. */
+function YearPad({
+  mine,
+  onAnswer,
+}: {
+  mine: string | null;
+  onAnswer: (text: string) => void;
+}) {
+  const t = useTranslations("games.bingo.room");
+  const given = mine ? Number(mine) : null;
+  const [decade, setDecade] = useState(
+    given ? Math.floor(given / 10) * 10 : null,
+  );
+  const now = new Date().getFullYear();
+  return (
+    <div className={s.pad}>
+      <p className={s.label}>
+        {t(decade === null ? "chooseDecade" : "chooseYear")}
+      </p>
+      <div className={s.padDecades}>
+        {DECADES.map((d) => (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={d === decade}
+            data-on={d === decade || undefined}
+            onClick={() => setDecade(d)}
+          >
+            {String(d).slice(2)}s
+          </button>
+        ))}
+      </div>
+      {decade !== null && (
+        <div className={s.padYears}>
+          {Array.from({ length: 10 }, (_, i) => decade + i).map((year) => (
+            <button
+              key={year}
+              type="button"
+              disabled={year > now}
+              aria-pressed={year === given}
+              data-on={year === given || undefined}
+              onClick={() => onAnswer(String(year))}
+            >
+              {year}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Where a player types the guess for the song that plays. A decade is one
- * tap; a year or a name is typed. It can be changed until the reveal.
+ * Where a player guesses the song that plays. A decade is one tap, a year
+ * two; a name is typed. It can be changed until the reveal.
  */
 export function Guess({
   color,
@@ -30,7 +82,6 @@ export function Guess({
   const t = useTranslations("games.bingo.room");
   const [text, setText] = useState(mine ?? "");
   const category = CATEGORY[color];
-  const year = category === "year" || category === "yearRange";
 
   // Time is up: what stands in the field goes in, sent or not.
   const last = useRef(() => {});
@@ -48,12 +99,11 @@ export function Guess({
 
   if (category === "decade")
     return (
-      <div className={s.chips}>
+      <div className={`${s.pad} ${s.padDecades}`}>
         {DECADES.map((decade) => (
           <button
             key={decade}
             type="button"
-            className={s.chip}
             data-on={mine === `${decade}s` || undefined}
             onClick={() => onAnswer(`${decade}s`)}
           >
@@ -62,6 +112,9 @@ export function Guess({
         ))}
       </div>
     );
+
+  if (category !== "artist" && category !== "title")
+    return <YearPad mine={mine} onAnswer={onAnswer} />;
 
   return (
     <form
@@ -75,9 +128,9 @@ export function Guess({
         className={s.input}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={t(year ? "guessYear" : "guessText")}
-        inputMode={year ? "numeric" : "text"}
-        maxLength={year ? 4 : ANSWER_MAX}
+        placeholder={t("guessText")}
+        maxLength={ANSWER_MAX}
+        enterKeyHint="send"
         autoComplete="off"
         aria-label={t("guess")}
       />

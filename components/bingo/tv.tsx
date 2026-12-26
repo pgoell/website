@@ -14,26 +14,12 @@ import {
 } from "@/lib/bingo/types";
 import b from "./bingo.module.css";
 import { Countdown } from "./guess";
+import { fanfare, OneAway, Party, useParty } from "./party";
 import s from "./tv.module.css";
+import { useAwake } from "./use-awake";
 import { useRoom } from "./use-room";
+import { useStage } from "./use-stage";
 import { Wheel } from "./wheel";
-
-/** Keeps the television from going to sleep, where the browser can. */
-function useAwake() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    const hold = async () => {
-      if (document.visibilityState === "visible")
-        lock = (await navigator.wakeLock?.request().catch(() => null)) ?? null;
-    };
-    void hold();
-    document.addEventListener("visibilitychange", hold);
-    return () => {
-      document.removeEventListener("visibilitychange", hold);
-      void lock?.release();
-    };
-  }, []);
-}
 
 /** The frame around every screen of the television, with a way to fill it. */
 function Screen({ children }: { children: React.ReactNode }) {
@@ -111,6 +97,7 @@ function Tile({
   leads: boolean;
 }) {
   const t = useTranslations("games.bingo.tv");
+  const game = useTranslations("games.bingo");
   const left = card ? toBingo(card.marks) : null;
   return (
     <li
@@ -138,11 +125,20 @@ function Tile({
         <small>
           {t("points", { count: player.points })}
           {player.wins > 0 && ` · ${t("wins", { count: player.wins })}`}
+          {player.joker &&
+            ` · ${game("room.jokerPlayed", { category: game(`categories.${CATEGORY[player.joker]}`) })}`}
         </small>
       </span>
       {player.answered && <em data-state="in">{t("in")}</em>}
-      {player.right !== null && player.answer !== null && (
-        <em data-state={player.right ? "right" : "wrong"}>{player.answer}</em>
+      {player.answer !== null && (
+        <em
+          data-state={
+            player.right === null ? "in" : player.right ? "right" : "wrong"
+          }
+        >
+          {player.answer}
+          {player.closest && ` · ${game("room.closest")}`}
+        </em>
       )}
     </li>
   );
@@ -180,7 +176,12 @@ const names = (players: PlayerView[]) => players.map((p) => p.name).join(", ");
 
 export function BingoTv({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
-  const { room, loading, notFound } = useRoom(code, true);
+  const { room: latest, loading, notFound } = useRoom(code, true);
+  const { room, stage } = useStage(latest);
+  const [party, endParty] = useParty(room);
+  useEffect(() => {
+    if (party) void fanfare();
+  }, [party]);
   const [rested, setRested] = useState<number | null>(null);
   const [origin, setOrigin] = useState("");
   useAwake();
@@ -265,6 +266,7 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
 
   return (
     <Screen>
+      {party && <Party room={room} onClose={endParty} />}
       <header className={s.top}>
         <h1>{t("title")}</h1>
         <span>{t("tv.round", { round })}</span>
@@ -295,7 +297,7 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
             <>
               <span>
                 {active
-                  ? t("room.guess")
+                  ? t(stage === "guesses" ? "room.guessesIn" : "room.guess")
                   : turning
                     ? t("room.turning")
                     : t("room.beforeSpin")}
@@ -305,9 +307,12 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
                   {t(`categories.${CATEGORY[active]}`)}
                 </strong>
               )}
-              {active && room.song === "hidden" && waiting > 0 && (
-                <span>{t("tv.waiting", { count: waiting })}</span>
-              )}
+              {active &&
+                room.song === "hidden" &&
+                stage === "done" &&
+                waiting > 0 && (
+                  <span>{t("tv.waiting", { count: waiting })}</span>
+                )}
             </>
           )}
         </div>
@@ -320,6 +325,9 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
             {t("tv.wonRound", { names: names(winners), round })}
           </p>
         )}
+        <div className={s.near}>
+          <OneAway players={room.players} />
+        </div>
         <ol className={s.tiles} data-size={sizeFor(seats.length)}>
           {seats.map(({ player, card, i, left }) => (
             <Tile

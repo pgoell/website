@@ -7,14 +7,19 @@ import {
   type Action,
   ANSWER_MAX,
   type Card,
+  CLIPS,
   CODE_ALPHABET,
   CODE_LENGTH,
   COLORS,
+  type Color,
   type Decades,
+  LEVELS,
   type Marks,
   NAME_MAX,
+  type Rules,
   SIZE,
   type Spin,
+  STARTS,
   VOTES,
   type Vote,
 } from "./types";
@@ -56,6 +61,17 @@ export const toBingo = (marks: Marks): number =>
 /** A full row, column or diagonal. */
 export const hasBingo = (marks: Marks): boolean => toBingo(marks) === 0;
 
+/** The colours whose next square makes a bingo; empty unless one is missing. */
+export const needs = (card: Card, marks: Marks): Color[] =>
+  hasBingo(marks)
+    ? []
+    : COLORS.filter((color) =>
+        LINES.some((line) => {
+          const open = line.filter((i) => !marks[i]);
+          return open.length === 1 && card[open[0] as number] === color;
+        }),
+      );
+
 /** The name trimmed, or null when it is empty or longer than NAME_MAX. */
 export function cleanName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -95,6 +111,18 @@ function decadesOf(raw: unknown): Decades | null {
   return { all, lists: Object.fromEntries(own.filter(([, d]) => d.length)) };
 }
 
+function rulesOf(raw: unknown): Rules | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { start, clip, level, closest, joker } = raw as Rules;
+  return STARTS.includes(start) &&
+    CLIPS.includes(clip) &&
+    LEVELS.includes(level) &&
+    typeof closest === "boolean" &&
+    typeof joker === "boolean"
+    ? { start, clip, level, closest, joker }
+    : null;
+}
+
 /** An action from a request body, or null when it is not one. */
 export function parseAction(body: unknown): Action | null {
   if (typeof body !== "object" || body === null) return null;
@@ -105,10 +133,19 @@ export function parseAction(body: unknown): Action | null {
     return { type: "lobby", keep: b.keep };
   if (b.type === "kick" && Number.isInteger(b.seat) && (b.seat as number) >= 0)
     return { type: "kick", seat: b.seat as number };
-  if (b.type === "spin")
-    return typeof b.device === "string" && b.device
-      ? { type: "spin", device: b.device }
-      : { type: "spin" };
+  if (b.type === "spin") return { type: "spin", music: b.music === true };
+  if (b.type === "play" && typeof b.device === "string" && b.device)
+    return { type: "play", device: b.device };
+  if (b.type === "rules") {
+    const rules = rulesOf(b.rules);
+    return rules && { type: "rules", rules };
+  }
+  if (
+    b.type === "joker" &&
+    typeof b.player === "string" &&
+    COLORS.includes(b.color as Color)
+  )
+    return { type: "joker", player: b.player, color: b.color as Color };
   if (
     b.type === "genres" &&
     Array.isArray(b.genres) &&

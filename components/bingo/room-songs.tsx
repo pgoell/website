@@ -168,6 +168,7 @@ export function RoomSongs({
         ))}
       <p className={room.songs === 0 ? s.error : s.note}>
         {room.songs === 0 ? t("noSongs") : t("songs", { count: room.songs })}
+        {room.songs > 0 && ` · ${t("fresh", { count: room.fresh })}`}
       </p>
     </>
   );

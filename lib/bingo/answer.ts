@@ -55,7 +55,7 @@ const artists = (artist: string): string[] => [
 ];
 
 /** A year from a guess: "1984", "84", "80s" or "'07". Null when it is none. */
-function yearOf(guess: string): number | null {
+export function yearOf(guess: string): number | null {
   const digits = guess.replace(/\D/g, "");
   if (digits.length === 4) return Number(digits);
   if (digits.length !== 2) return null;

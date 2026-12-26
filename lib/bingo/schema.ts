@@ -141,6 +141,30 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
     ADD COLUMN wins integer NOT NULL DEFAULT 0,
     ADD COLUMN won_round integer;
   `,
+  `
+  ALTER TABLE bingo.room
+    -- Rules in types.ts; what is missing goes by the defaults there.
+    ADD COLUMN rules jsonb NOT NULL DEFAULT '{}',
+    -- Where in the song this spin starts.
+    ADD COLUMN start_ms integer NOT NULL DEFAULT 0;
+  -- { round, spin, color }: the joker last played.
+  ALTER TABLE bingo.player ADD COLUMN joker jsonb;
+  -- What a host has played, in any room, so the next evening has other songs.
+  CREATE TABLE bingo.host_song (
+    host_email text NOT NULL,
+    song_id text NOT NULL REFERENCES bingo.song(id) ON DELETE CASCADE,
+    played_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (host_email, song_id)
+  );
+  -- How many had to guess a song by a colour, and how many got it.
+  CREATE TABLE bingo.result (
+    song_id text NOT NULL REFERENCES bingo.song(id) ON DELETE CASCADE,
+    color text NOT NULL,
+    asked integer NOT NULL,
+    got integer NOT NULL,
+    PRIMARY KEY (song_id, color)
+  );
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

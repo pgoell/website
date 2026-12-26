@@ -10,7 +10,14 @@ import {
   savePlayerName,
   sendAction,
 } from "@/lib/bingo/client";
-import type { Action, Decades, RoomView, Vote } from "@/lib/bingo/types";
+import type {
+  Action,
+  Color,
+  Decades,
+  RoomView,
+  Rules,
+  Vote,
+} from "@/lib/bingo/types";
 
 const POLL_MS = 1500;
 
@@ -25,8 +32,13 @@ export interface UseRoomResult {
   busy: boolean;
   join: (name: string) => Promise<boolean>;
   start: () => Promise<void>;
-  /** With the id of the host's Spotify player, the spin also plays a song. */
-  spin: (device?: string | null) => Promise<void>;
+  /** With music, the spin also draws a song; `play` then starts it. */
+  spin: (music: boolean) => Promise<void>;
+  /** Starts the hidden song on the host's Spotify player, or once more. */
+  play: (device: string) => Promise<void>;
+  setRules: (rules: Rules) => Promise<void>;
+  /** Guess this colour instead of the spin's. */
+  joker: (color: Color) => Promise<void>;
   reveal: () => Promise<void>;
   setGenres: (genres: string[]) => Promise<void>;
   setDecades: (decades: Decades) => Promise<void>;
@@ -63,6 +75,8 @@ export function useRoom(code: string, tv = false): UseRoomResult {
   const playerIdRef = useRef<string | null>(null);
   const seqRef = useRef(0);
   const actingRef = useRef(0);
+  // Actions go out one by one: two quick taps must not overtake each other.
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const pollErrorRef = useRef(false);
   const stoppedRef = useRef(false);
 
@@ -188,7 +202,11 @@ export function useRoom(code: string, tv = false): UseRoomResult {
       actingRef.current += 1;
       const seq = ++seqRef.current;
       try {
-        const next = await sendAction(upperCode, action, playerIdRef.current);
+        const sent = queueRef.current.then(() =>
+          sendAction(upperCode, action, playerIdRef.current),
+        );
+        queueRef.current = sent.catch(() => {});
+        const next = await sent;
         if (seq < seqRef.current) return;
         setRoom(next);
       } catch (err) {
@@ -209,8 +227,18 @@ export function useRoom(code: string, tv = false): UseRoomResult {
 
   const start = useCallback(() => act({ type: "start" }), [act]);
   const spin = useCallback(
-    (device?: string | null) =>
-      act(device ? { type: "spin", device } : { type: "spin" }),
+    (music: boolean) => act({ type: "spin", music }),
+    [act],
+  );
+  const play = useCallback(
+    (device: string) => act({ type: "play", device }),
+    [act],
+  );
+  const setRules = useCallback(
+    (rules: Rules) => {
+      setRoom((was) => was && { ...was, rules });
+      return act({ type: "rules", rules });
+    },
     [act],
   );
   const reveal = useCallback(() => act({ type: "reveal" }), [act]);
@@ -237,6 +265,13 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     [act],
   );
 
+  const joker = useCallback(
+    async (color: Color) => {
+      const player = playerIdRef.current;
+      if (player) await act({ type: "joker", player, color });
+    },
+    [act],
+  );
   const answer = useCallback(
     async (text: string) => {
       const player = playerIdRef.current;
@@ -291,6 +326,9 @@ export function useRoom(code: string, tv = false): UseRoomResult {
     join,
     start,
     spin,
+    play,
+    setRules,
+    joker,
     reveal,
     setGenres,
     setDecades,

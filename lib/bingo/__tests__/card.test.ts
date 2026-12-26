@@ -4,10 +4,11 @@ import {
   dealCard,
   hasBingo,
   mayMark,
+  needs,
   parseAction,
   roomCode,
 } from "../card";
-import { type Card, CODE_ALPHABET, COLORS, NAME_MAX } from "../types";
+import { type Card, CODE_ALPHABET, COLORS, NAME_MAX, RULES } from "../types";
 
 const none = () => Array(25).fill(false);
 const marked = (cells: number[]) => none().map((_, i) => cells.includes(i));
@@ -49,6 +50,22 @@ describe("hasBingo", () => {
   });
 });
 
+describe("needs", () => {
+  const card: Card = COLORS.flatMap((c) => Array(5).fill(c));
+  it("names the colours one square short of a line", () => {
+    expect(needs(card, marked([0, 1, 2, 3]))).toEqual(["blue"]);
+    // The top row waits for a blue, the first column for a purple.
+    expect(needs(card, marked([0, 1, 2, 3, 5, 10, 15]))).toEqual([
+      "blue",
+      "purple",
+    ]);
+  });
+  it("is silent before and after", () => {
+    expect(needs(card, marked([0, 1, 2]))).toEqual([]);
+    expect(needs(card, marked([0, 1, 2, 3, 4, 5, 6, 7, 8]))).toEqual([]);
+  });
+});
+
 describe("cleanName", () => {
   it("trims and keeps 1 to NAME_MAX characters", () => {
     expect(cleanName("  Alicia ")).toBe("Alicia");
@@ -76,10 +93,40 @@ describe("mayMark", () => {
   });
 });
 
+describe("parseAction for rules, the song and the joker", () => {
+  it("reads them and refuses what is not one", () => {
+    const rules = { ...RULES, clip: 5, start: "random" };
+    expect(parseAction({ type: "rules", rules: { ...rules, x: 1 } })).toEqual({
+      type: "rules",
+      rules,
+    });
+    expect(parseAction({ type: "rules", rules: { clip: 5 } })).toBeNull();
+    expect(
+      parseAction({ type: "rules", rules: { ...RULES, clip: 3 } }),
+    ).toBeNull();
+    expect(parseAction({ type: "play", device: "d" })).toEqual({
+      type: "play",
+      device: "d",
+    });
+    expect(parseAction({ type: "play" })).toBeNull();
+    expect(parseAction({ type: "joker", player: "p", color: "blue" })).toEqual({
+      type: "joker",
+      player: "p",
+      color: "blue",
+    });
+    expect(
+      parseAction({ type: "joker", player: "p", color: "red" }),
+    ).toBeNull();
+  });
+});
+
 describe("parseAction", () => {
   it("reads the three actions", () => {
     expect(parseAction({ type: "start" })).toEqual({ type: "start" });
-    expect(parseAction({ type: "spin", x: 1 })).toEqual({ type: "spin" });
+    expect(parseAction({ type: "spin", x: 1 })).toEqual({
+      type: "spin",
+      music: false,
+    });
     expect(parseAction({ type: "mark", player: "p", cell: 24 })).toEqual({
       type: "mark",
       player: "p",
@@ -88,9 +135,9 @@ describe("parseAction", () => {
   });
 
   it("reads a spin with a player, a reveal and the genres", () => {
-    expect(parseAction({ type: "spin", device: "abc" })).toEqual({
+    expect(parseAction({ type: "spin", music: true })).toEqual({
       type: "spin",
-      device: "abc",
+      music: true,
     });
     expect(parseAction({ type: "reveal" })).toEqual({ type: "reveal" });
     expect(parseAction({ type: "genres", genres: ["pop", "pop"] })).toEqual({

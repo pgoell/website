@@ -2,143 +2,24 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { loadPlayerName } from "@/lib/bingo/client";
-import {
-  CATEGORY,
-  COLORS,
-  type Color,
-  NAME_MAX,
-  type PlayerView,
-  VOTES,
-  type Vote,
-} from "@/lib/bingo/types";
+import { CATEGORY, COLORS, type Color, NAME_MAX } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
 import { Countdown, Guess } from "./guess";
+import { Joker } from "./joker";
+import { OneAway, Party, useParty } from "./party";
 import { PlayerBar } from "./player-bar";
+import { Players } from "./players";
+import { RoomRules } from "./room-rules";
 import { RoomSongs } from "./room-songs";
+import { useAwake } from "./use-awake";
+import { useBuzz } from "./use-buzz";
 import { usePlayer } from "./use-player";
 import { useRoom } from "./use-room";
+import { useStage } from "./use-stage";
 import { Wheel } from "./wheel";
-
-function Players({
-  players,
-  playing,
-  onJudge,
-  onAppeal,
-  onVote,
-  onKick,
-}: {
-  players: PlayerView[];
-  playing: boolean;
-  /** For the host: take a player's seat away. */
-  onKick?: (seat: number) => void;
-  onAppeal?: () => void;
-  onVote?: (seat: number, vote: Vote) => void;
-  /** For the host, once the guesses show: overrule the checker. */
-  onJudge?: (seat: number, right: boolean) => void;
-}) {
-  const t = useTranslations("games.bingo.room");
-  return (
-    <section className={s.section}>
-      <div className={s.head}>
-        <h2>{t("players")}</h2>
-        <span className={s.label}>{players.length}</span>
-      </div>
-      {players.length === 0 ? (
-        <p className={s.note}>{t("noPlayers")}</p>
-      ) : (
-        <ol className={s.players}>
-          {players.map((player, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: seats keep their order
-            <li key={i}>
-              <span className={s.idx}>{String(i + 1).padStart(2, "0")}</span>
-              <span className={s.name}>
-                {player.name}
-                {player.me && <small>{t("you")}</small>}
-                {player.answered && <small>{t("answered")}</small>}
-              </span>
-              {playing && (
-                <span className={s.count}>
-                  {player.bingo && <b className={s.won}>{t("bingo")}</b>}
-                  {t("markedCount", { count: player.marked })}
-                </span>
-              )}
-              {onKick && !player.me && (
-                <span className={s.appeal}>
-                  <button
-                    type="button"
-                    className={s.linkButton}
-                    onClick={() => onKick(i)}
-                  >
-                    {t("kick")}
-                  </button>
-                </span>
-              )}
-              {player.right !== null && (
-                <span className={s.verdict} data-right={player.right}>
-                  <span>{player.answer ?? t("noGuess")}</span>
-                  {onJudge ? (
-                    <button
-                      type="button"
-                      className={s.linkButton}
-                      onClick={() => onJudge(i, !player.right)}
-                    >
-                      {t(player.right ? "right" : "wrong")}
-                    </button>
-                  ) : (
-                    <b>{t(player.right ? "right" : "wrong")}</b>
-                  )}
-                </span>
-              )}
-              {player.appeal ? (
-                <span className={s.appeal}>
-                  <span>
-                    {t(`appeal.${player.appeal.state}`, {
-                      cast: player.appeal.cast,
-                      of: player.appeal.of,
-                    })}
-                  </span>
-                  {player.appeal.state === "open" && !player.me && onVote && (
-                    <span className={s.chips}>
-                      {VOTES.map((vote) => (
-                        <button
-                          key={vote}
-                          type="button"
-                          className={s.chip}
-                          data-on={player.appeal?.mine === vote || undefined}
-                          onClick={() => onVote(i, vote)}
-                        >
-                          {t(`appeal.${vote}`)}
-                        </button>
-                      ))}
-                    </span>
-                  )}
-                </span>
-              ) : (
-                player.me &&
-                player.right === false &&
-                player.answer !== null &&
-                onAppeal && (
-                  <span className={s.appeal}>
-                    <button
-                      type="button"
-                      className={s.linkButton}
-                      onClick={onAppeal}
-                    >
-                      {t("appeal.ask")}
-                    </button>
-                  </span>
-                )
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
 
 /** What each colour asks for, with the one that is up picked out. */
 function Key({ active }: { active: Color | null }) {
@@ -161,7 +42,7 @@ function Key({ active }: { active: Color | null }) {
 export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   const t = useTranslations("games.bingo");
   const {
-    room,
+    room: latest,
     loading,
     notFound,
     error,
@@ -169,6 +50,9 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     join,
     start,
     spin,
+    play,
+    setRules,
+    joker,
     reveal,
     setGenres,
     setDecades,
@@ -182,6 +66,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     vote,
     mark,
   } = useRoom(code);
+  const { room, stage } = useStage(latest);
+  const [party, endParty] = useParty(room);
   const player = usePlayer(code);
   const [name, setName] = useState("");
   const [copied, setCopied] = useState(false);
@@ -189,7 +75,59 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   // The spin whose turn of the dial is over.
   const [rested, setRested] = useState<number | null>(null);
 
+  useAwake();
+  useBuzz(room, party);
   useEffect(() => setName(loadPlayerName()), []);
+
+  const n = room?.spin?.n ?? null;
+  const turning = n !== null && rested !== n;
+  const listening = stage === "done" && room?.song === "hidden";
+  // What the phone shows. A wide screen has room for all of it.
+  const moment =
+    n === null
+      ? "wait"
+      : turning
+        ? "turn"
+        : listening
+          ? "listen"
+          : stage === "done"
+            ? "mark"
+            : "reveal";
+
+  // This tab spun after spin `after`: when the dial rests, the song starts.
+  const spun = useRef<{ after: number | null } | null>(null);
+  const { device, limit, resume } = player;
+  const due = listening && !turning && device;
+  useEffect(() => {
+    if (!due || !spun.current || spun.current.after === n) return;
+    spun.current = null;
+    void play(due);
+  }, [due, n, play]);
+
+  // A clip stops by itself; with the answer the song comes back.
+  const secret = room?.song === "hidden";
+  const told = Boolean(room?.song) && !secret;
+  const clip = room?.rules.clip ?? 0;
+  const clipped = useRef(false);
+  useEffect(() => {
+    if (secret && clip > 0) {
+      clipped.current = true;
+      limit(clip * 1000);
+      return;
+    }
+    limit(null);
+    if (clipped.current && told) resume();
+    clipped.current = false;
+  }, [secret, told, clip, limit, resume]);
+
+  // On a phone each moment starts at the top, past the page's own header.
+  const phase = room?.phase;
+  const top = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on every moment
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 899px)").matches)
+      top.current?.scrollIntoView();
+  }, [moment, phase]);
 
   const copy = async () => {
     await navigator.clipboard.writeText(window.location.href).catch(() => {});
@@ -283,6 +221,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           onKick={room.host ? kick : undefined}
         />
         <RoomSongs room={room} setGenres={setGenres} setDecades={setDecades} />
+        <RoomRules room={room} setRules={setRules} />
         {problem}
         {room.host ? (
           <>
@@ -307,13 +246,19 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
       </div>
     );
 
-  const turning = room.spin !== null && rested !== room.spin.n;
-  const active = room.spin && !turning ? room.spin.color : null;
+  // The colour this player guesses, which a joker changes.
+  const active =
+    room.spin && !turning ? (room.me?.color ?? room.spin.color) : null;
+  // Someone waits for this player's vote.
+  const asked = room.players.some(
+    (p) => !p.me && p.appeal?.state === "open" && p.appeal.mine === null,
+  );
   const me = room.players.find((p) => p.me);
   const shown = room.song === "hidden" ? null : room.song;
 
   return (
-    <div className={s.game} data-playing>
+    <div className={s.game} data-playing data-moment={moment} ref={top}>
+      {party && <Party room={room} onClose={endParty} />}
       <div className={s.bar}>
         <span className={s.label}>
           {t("room.roomCode")}
@@ -326,9 +271,12 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         </button>
       </div>
       {problem}
+      <OneAway players={room.players} />
 
       <div className={s.side}>
-        <Wheel spin={room.spin} onRest={setRested} />
+        <div className={s.wheel}>
+          <Wheel spin={room.spin} onRest={setRested} />
+        </div>
         <div className={s.readout} data-color={active ?? undefined}>
           <span className={s.label}>
             {active
@@ -342,13 +290,20 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
               {t(`categories.${CATEGORY[active]}`)}
             </strong>
           )}
+          {active && listening && room.revealIn !== null && (
+            <Countdown ms={room.revealIn} />
+          )}
         </div>
-        {active && room.song === "hidden" && (
+        {active && stage === "guesses" && (
+          <p className={s.note} aria-live="polite">
+            {t("room.guessesIn")}
+          </p>
+        )}
+        {active && listening && (
           <div className={s.field}>
-            {room.revealIn !== null && <Countdown ms={room.revealIn} />}
             {room.me && (
               <Guess
-                key={room.spin?.n}
+                key={`${room.spin?.n} ${active}`}
                 color={active}
                 mine={room.me.answer}
                 endsIn={room.revealIn}
@@ -369,8 +324,27 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
               {room.me?.answer
                 ? t("room.locked", { answer: room.me.answer })
                 : t("room.listening")}
+              {me?.joker && ` ${t("room.joker.mine")}`}
+              {room.host && device && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className={s.linkButton}
+                    onClick={() => {
+                      player.wake();
+                      void play(device);
+                    }}
+                  >
+                    {t("room.hearAgain")}
+                  </button>
+                </>
+              )}
             </p>
           </div>
+        )}
+        {active && room.me?.joker && room.spin && (
+          <Joker key={room.spin.n} color={room.spin.color} onPlay={joker} />
         )}
         {active && room.song && room.song !== "hidden" && (
           <p className={s.answer} aria-live="polite">
@@ -382,7 +356,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         )}
         {room.host &&
           (asking ? (
-            <div className={s.field}>
+            <div className={`${s.field} ${s.dock}`}>
               <p className={s.note}>{t("room.newRoundConfirm")}</p>
               <button
                 type="button"
@@ -418,13 +392,15 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
               </p>
             </div>
           ) : (
-            <div className={s.actions}>
-              {room.song === "hidden" ? (
+            <div className={`${s.actions} ${s.dock}`}>
+              {listening || stage !== "done" ? (
                 <button
                   type="button"
                   className={s.btn}
                   onClick={reveal}
-                  disabled={busy || turning || room.revealIn !== null}
+                  disabled={
+                    busy || turning || !listening || room.revealIn !== null
+                  }
                 >
                   {t("room.reveal")}
                 </button>
@@ -434,7 +410,10 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                   className={s.btn}
                   onClick={() => {
                     player.wake();
-                    void spin(player.device);
+                    // The last song ends here; the dial turns in silence.
+                    player.pause();
+                    spun.current = device ? { after: n } : null;
+                    void spin(device !== null);
                   }}
                   disabled={
                     busy ||
@@ -457,9 +436,9 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         <Key active={active} />
       </div>
 
-      <div className={s.main}>
+      <div className={s.main} data-asked={asked || undefined}>
         {room.me && (
-          <div className={s.field}>
+          <div className={`${s.field} ${s.mine}`}>
             {me?.bingo && <p className={s.bingo}>{t("room.bingo")}</p>}
             <BingoCard
               card={room.me.card}
@@ -473,19 +452,22 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                 ? t("room.cardWait")
                 : room.song === "hidden"
                   ? t("room.cardListen")
-                  : me?.appeal?.state === "open"
-                    ? t("room.cardAppeal")
-                    : me?.right === false
-                      ? t("room.cardWrong")
-                      : room.me.canMark
-                        ? t("room.cardCanMark")
-                        : t("room.cardMarked")}
+                  : stage !== "done"
+                    ? t("room.guessesIn")
+                    : me?.appeal?.state === "open"
+                      ? t("room.cardAppeal")
+                      : me?.right === false
+                        ? t("room.cardWrong")
+                        : room.me.canMark
+                          ? t("room.cardCanMark")
+                          : t("room.cardMarked")}
             </p>
           </div>
         )}
         <Players
           players={room.players}
           playing
+          guesses={stage !== "done"}
           onJudge={room.host ? judge : undefined}
           onAppeal={appeal}
           onVote={vote}
@@ -512,11 +494,17 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                 </p>
               )}
             </div>
-            <RoomSongs
-              room={room}
-              setGenres={setGenres}
-              setDecades={setDecades}
-            />
+            <details className={s.rules}>
+              <summary>{t("room.songsAndRules")}</summary>
+              <div className={s.setup}>
+                <RoomSongs
+                  room={room}
+                  setGenres={setGenres}
+                  setDecades={setDecades}
+                />
+                <RoomRules room={room} setRules={setRules} />
+              </div>
+            </details>
           </>
         )}
       </div>
