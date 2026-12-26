@@ -184,6 +184,13 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
   -- The picture on Spotify, looked up when the song first plays.
   ALTER TABLE bingo.song ADD COLUMN cover text;
   `,
+  `
+  ALTER TABLE bingo.room
+    -- A Spotify playlist loaded for this room instead of our lists.
+    ADD COLUMN playlist jsonb,
+    -- The song of the current spin when it came from a playlist.
+    ADD COLUMN spin_song jsonb;
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

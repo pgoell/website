@@ -77,6 +77,40 @@ export interface RoomGenre extends Genre {
   decades: number[];
 }
 
+/** A track from a Spotify playlist loaded into a room. */
+export interface PlaylistSong extends Song {
+  id: string;
+  cover: string | null;
+  /** True when our lists know the song, so its year is the original one. */
+  known: boolean;
+}
+
+/** A Spotify playlist stored on a room instead of our lists. */
+export interface RoomPlaylist {
+  id: string;
+  name: string;
+  songs: PlaylistSong[];
+}
+
+/** What everyone in the room sees about the loaded Spotify playlist. */
+export interface PlaylistView {
+  id: string;
+  name: string;
+  /** Every decade that has at least one song in this playlist. */
+  decades: number[];
+  /** How many of its songs matched our lists for their original year. */
+  known: number;
+  /** How many playable songs were loaded from the playlist. */
+  total: number;
+}
+
+/** One of the host's own Spotify playlists, for one-tap picking. */
+export interface HostPlaylist {
+  id: string;
+  name: string;
+  tracks: number;
+}
+
 export const STARTS = ["beginning", "random"] as const;
 /** Seconds a song plays before the reveal; 0 is as long as it takes. */
 export const CLIPS = [0, 10, 5, 2] as const;
@@ -275,10 +309,14 @@ export interface RoomView {
   genreList: RoomGenre[];
   genres: string[];
   decades: Decades;
+  /** A Spotify playlist the room plays from instead of our lists, if set. */
+  playlist: PlaylistView | null;
+  /** True once revealed when the song's year came unverified from Spotify. */
+  spotifyYear: boolean;
   rules: Rules;
-  /** How many songs fit the chosen lists and decades. */
+  /** How many songs fit the chosen lists (or playlist) and decades. */
   songs: number;
-  /** How many of those the host has not played yet, in any room. */
+  /** How many of those have not been played yet (for lists, by this host). */
   fresh: number;
   me: MyCard | null;
   tv: TvView | null;

@@ -68,6 +68,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     reveal,
     setGenres,
     setDecades,
+    setPlaylist,
+    clearPlaylist,
     answer,
     judge,
     toLobby,
@@ -240,6 +242,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           room={room}
           setGenres={setGenres}
           setDecades={setDecades}
+          setPlaylist={setPlaylist}
+          clearPlaylist={clearPlaylist}
           forget={forget}
         />
         <RoomRules room={room} setRules={setRules} />
@@ -387,6 +391,9 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             <span className={s.note}>
               {shown.artist} · <b>{shown.year}</b>
             </span>
+            {room.spotifyYear && (
+              <span className={s.note}>{t("room.playlist.spotifyYear")}</span>
+            )}
           </div>
         )}
         {active && (shown || stage === "guesses") && (
@@ -550,6 +557,8 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                   room={room}
                   setGenres={setGenres}
                   setDecades={setDecades}
+                  setPlaylist={setPlaylist}
+                  clearPlaylist={clearPlaylist}
                   forget={forget}
                 />
                 <RoomRules room={room} setRules={setRules} />

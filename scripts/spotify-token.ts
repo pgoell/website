@@ -15,10 +15,10 @@ auth.search = new URLSearchParams({
   client_id: id,
   response_type: "code",
   redirect_uri: redirect,
-  // The first three feed the home page; the rest let song bingo play a
-  // track in the host's browser.
+  // The first three feed the home page; the rest let song bingo play tracks
+  // in the host's browser and read private or collaborative playlists.
   scope:
-    "user-read-currently-playing user-read-recently-played user-top-read streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state",
+    "user-read-currently-playing user-read-recently-played user-top-read streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative",
 }).toString();
 
 console.log(

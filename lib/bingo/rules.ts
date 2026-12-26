@@ -46,3 +46,9 @@ export const linkedTrack = (text: string): string | null =>
   text.match(
     /(?:open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/,
   )?.[1] ?? null;
+
+/** The playlist id in a pasted Spotify link, or null when it is not one. */
+export const linkedPlaylist = (text: string): string | null =>
+  text.match(
+    /(?:open\.spotify\.com\/(?:intl-[a-z]+\/)?playlist\/|spotify:playlist:)([A-Za-z0-9]{22})/,
+  )?.[1] ?? null;

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cleanTitle, isOtherVersion, linkedTrack, songKey } from "../rules";
+import {
+  cleanTitle,
+  isOtherVersion,
+  linkedPlaylist,
+  linkedTrack,
+  songKey,
+} from "../rules";
 import list from "../songs.json";
 
 describe("the rules for the lists", () => {
@@ -59,5 +65,18 @@ describe("the rules for the lists", () => {
     expect(linkedTrack(`spotify:track:${id}`)).toBe(id);
     expect(linkedTrack("abba waterloo")).toBeNull();
     expect(linkedTrack(`https://evil.example/track/${id}`)).toBeNull();
+  });
+
+  it("finds the playlist in a pasted link", () => {
+    const id = "3cEYpjA9oz9GiPac4AsH4n";
+    expect(linkedPlaylist(`https://open.spotify.com/playlist/${id}?si=x`)).toBe(
+      id,
+    );
+    expect(
+      linkedPlaylist(`https://open.spotify.com/intl-de/playlist/${id}`),
+    ).toBe(id);
+    expect(linkedPlaylist(`spotify:playlist:${id}`)).toBe(id);
+    expect(linkedPlaylist(`https://open.spotify.com/track/${id}`)).toBeNull();
+    expect(linkedPlaylist(`https://evil.example/playlist/${id}`)).toBeNull();
   });
 });

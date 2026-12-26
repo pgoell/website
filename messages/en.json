@@ -555,6 +555,31 @@
           "yours": "You pick the list for the next song",
           "waiting": "{name} picks the list for the next song.",
           "picked": "{name} picked for the next song: {list}"
+        },
+        "playlist": {
+          "source": "Songs from",
+          "ourLists": "Our lists",
+          "spotifyPlaylist": "Spotify playlist",
+          "label": "Playlist",
+          "linkLabel": "Spotify playlist link",
+          "placeholder": "https://open.spotify.com/playlist/…",
+          "load": "Load",
+          "loading": "Loading…",
+          "yours": "Your Spotify playlists",
+          "showMore": "Show more ({count} left)",
+          "hint": "Paste a Spotify playlist link, or pick one of yours. Spotify blocks its own playlists — copy those into a playlist of your own first.",
+          "knownSome": "{known} of {total} match our lists; the rest use Spotify's album year.",
+          "knownNone": "Years come from Spotify's albums. Appeals and your ruling still work.",
+          "spotifyYear": "Album year from Spotify",
+          "errors": {
+            "badLink": "Paste a Spotify playlist link.",
+            "notFound": "Spotify did not open that playlist. Spotify blocks its own playlists — copy the songs into a playlist of your own.",
+            "private": "That playlist is private. Make it public, or update the Spotify login.",
+            "empty": "That playlist has no playable songs.",
+            "busy": "Spotify asked us to wait. Try again in a moment.",
+            "noSpotify": "Spotify is not set up on this server.",
+            "failed": "Could not load the playlist. Try again."
+          }
         }
       },
       "library": {

@@ -321,6 +321,7 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
         <h1>{t("title")}</h1>
         <span>
           {t("tv.round", { round })}
+          {room.playlist && ` · ${room.playlist.name}`}
           {rules.pattern !== "line" &&
             ` · ${t("room.goal", { pattern: t(`room.rules.pattern.${rules.pattern}`) })}`}
         </span>
@@ -350,6 +351,7 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
             <>
               <span>
                 {t(`categories.${CATEGORY[active]}`)} · {shown.year}
+                {room.spotifyYear && ` · ${t("room.playlist.spotifyYear")}`}
               </span>
               <strong>{shown.title}</strong>
               <span>{shown.artist}</span>
