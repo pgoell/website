@@ -753,6 +753,14 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     await spins(1);
     expect(await songToPlay(sql, code)).not.toBeNull();
 
+    // Forgotten on request, by the host only.
+    expect((await view(null)).fresh).toBe(0);
+    expect(await act(sql, code, { type: "forget" }, "ana@x.de")).toBe(
+      "forbidden",
+    );
+    expect(await act(sql, code, { type: "forget" }, HOST)).toBeNull();
+    expect((await view(null)).fresh).toBe(songs);
+
     code = await createRoom(sql, "alicia@x.de");
     await act(sql, code, { type: "genres", genres: ["oldies"] }, "alicia@x.de");
     expect((await view(null)).fresh).toBe(songs);

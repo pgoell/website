@@ -477,6 +477,14 @@ export async function act(
       return null;
     }
 
+    if (action.type === "forget") {
+      if (!host) return "forbidden";
+      await tx`
+        DELETE FROM bingo.host_song WHERE host_email = ${room.host_email}`;
+      await tx`UPDATE bingo.room SET played = '[]' WHERE code = ${code}`;
+      return null;
+    }
+
     if (action.type === "rules") {
       if (!host) return "forbidden";
       await tx`

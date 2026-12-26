@@ -127,7 +127,12 @@ function rulesOf(raw: unknown): Rules | null {
 export function parseAction(body: unknown): Action | null {
   if (typeof body !== "object" || body === null) return null;
   const b = body as Record<string, unknown>;
-  if (b.type === "start" || b.type === "reveal" || b.type === "close")
+  if (
+    b.type === "start" ||
+    b.type === "reveal" ||
+    b.type === "close" ||
+    b.type === "forget"
+  )
     return { type: b.type };
   if (b.type === "lobby" && typeof b.keep === "boolean")
     return { type: "lobby", keep: b.keep };
