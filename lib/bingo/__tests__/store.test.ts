@@ -111,6 +111,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
     joker: null,
     needs: [],
     appeal: null,
+    mark: null,
   };
 
   it("joins a lobby and shows each player only their own seat", async () => {
@@ -227,6 +228,7 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       points: 1,
       bingo: false,
       me: false,
+      mark: "done",
     });
     expect(JSON.stringify(seen)).not.toContain(ana);
     expect(seen.me?.card).not.toEqual(card);
@@ -990,6 +992,84 @@ describe.skipIf(!url)("bingo rooms in Postgres", () => {
       size: 5,
       hints: false,
     });
+  });
+
+  it("tells who still has a square to mark for this spin", async () => {
+    await rules({ double: false });
+    const ana = await join("Ana");
+    const ben = await join("Ben");
+    const marks = async () => (await view(ana)).players.map((p) => p.mark);
+    expect(await marks()).toEqual([null, null]);
+    await act(sql, code, { type: "start" }, HOST);
+
+    let song = await spinTo("pink");
+    await answer(ana, song.year);
+    await answer(ben, 1901);
+    expect(await marks()).toEqual([null, null]);
+    await pass();
+    expect(await marks()).toEqual(["pending", null]);
+    expect(await markOf(ana, "pink")).toBeNull();
+    expect(await marks()).toEqual(["done", null]);
+
+    song = await spinTo("pink");
+    const card = (await view(ana)).me?.card ?? [];
+    const full = card.map((c) => c === "pink");
+    await sql`UPDATE bingo.player SET marks = ${sql.json(full)} WHERE id = ${ana}`;
+    await reveal(song, ana);
+    expect((await view(ana)).players[0]?.right).toBe(true);
+    expect(await marks()).toEqual([null, null]);
+  });
+
+  it("waits for both squares of a double spin", async () => {
+    const [ana] = await setDown({}, "Ana", "Ben");
+    await spinTo("pink");
+    await pass();
+    const song = await spinTo("pink");
+    await reveal(song, ana);
+    const mine = async () => (await view(ana)).players[0]?.mark;
+    expect(await mine()).toBe("pending");
+    expect(await markOf(ana, "pink")).toBeNull();
+    expect(await mine()).toBe("pending");
+    expect(await markOf(ana, "pink")).toBeNull();
+    expect(await mine()).toBe("done");
+  });
+
+  it("marks a team done when one of it marks", async () => {
+    const [ana, ben, cem] = await setDown({ teams: 2 }, "Ana", "Ben", "Cem");
+    const marks = async () => (await view(ben)).players.map((p) => p.mark);
+    expect((await view(ana)).players.map((p) => p.team)).toEqual([0, 1, 0]);
+    const song = await spinTo("pink");
+    await answer(ana, song.year);
+    await answer(ben, 1901);
+    await answer(cem, 1901);
+    await pass();
+    expect(await marks()).toEqual(["pending", null, "pending"]);
+    expect(await markOf(cem, "pink")).toBeNull();
+    expect(await marks()).toEqual(["done", null, "done"]);
+  });
+
+  it("waits for a mark once an appeal or the host lets a guess count", async () => {
+    const [ana, ben, cem] = await setDown({}, "Ana", "Ben", "Cem");
+    const marks = async () => (await view(cem)).players.map((p) => p.mark);
+    await spinTo("pink");
+    for (const player of [ana, ben, cem]) await answer(player, 1901);
+    await pass();
+    expect(await marks()).toEqual([null, null, null]);
+
+    await act(sql, code, { type: "appeal", player: ana }, null);
+    const vote = (player: string) =>
+      act(sql, code, { type: "vote", player, seat: 0, vote: "yes" }, null);
+    await vote(ben);
+    expect(await marks()).toEqual([null, null, null]);
+    await vote(cem);
+    expect(await marks()).toEqual(["pending", null, null]);
+    expect(await markOf(ana, "pink")).toBeNull();
+    expect(await marks()).toEqual(["done", null, null]);
+
+    await act(sql, code, { type: "judge", seat: 1, right: true }, HOST);
+    expect(await marks()).toEqual(["done", "pending", null]);
+    expect(await markOf(ben, "pink")).toBeNull();
+    expect(await marks()).toEqual(["done", "done", null]);
   });
 
   it("opens the colour of a teammate's joker to the team", async () => {
