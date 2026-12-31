@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CATEGORY, type PlayerView, VOTES, type Vote } from "@/lib/bingo/types";
+import { CATEGORY, type PlayerView } from "@/lib/bingo/types";
 import s from "./bingo.module.css";
 
 const verdict = (player: PlayerView) =>
@@ -14,7 +14,6 @@ export function Players({
   guesses = false,
   onJudge,
   onAppeal,
-  onVote,
   onKick,
 }: {
   players: PlayerView[];
@@ -25,7 +24,6 @@ export function Players({
   /** For the host: take a player's seat away. */
   onKick?: (seat: number) => void;
   onAppeal?: () => void;
-  onVote?: (seat: number, vote: Vote) => void;
   /** For the host, once the guesses show: overrule the checker. */
   onJudge?: (seat: number, right: boolean) => void;
 }) {
@@ -55,6 +53,11 @@ export function Players({
                 )}
                 {player.answered && (
                   <small>{player.answer ?? t("answered")}</small>
+                )}
+                {player.mark && (
+                  <small className={s.markTag} data-mark={player.mark}>
+                    {t(`mark.${player.mark}`)}
+                  </small>
                 )}
                 {player.joker && (
                   <small className={s.jokerTag}>
@@ -99,27 +102,10 @@ export function Players({
               )}
               {player.appeal ? (
                 <span className={s.appeal}>
-                  <span>
-                    {t(`appeal.${player.appeal.state}`, {
-                      cast: player.appeal.cast,
-                      of: player.appeal.of,
-                    })}
-                  </span>
-                  {player.appeal.state === "open" && !player.me && onVote && (
-                    <span className={s.chips}>
-                      {VOTES.map((vote) => (
-                        <button
-                          key={vote}
-                          type="button"
-                          className={s.chip}
-                          data-on={player.appeal?.mine === vote || undefined}
-                          onClick={() => onVote(i, vote)}
-                        >
-                          {t(`appeal.${vote}`)}
-                        </button>
-                      ))}
-                    </span>
-                  )}
+                  {t(`appeal.${player.appeal.state}`, {
+                    cast: player.appeal.cast,
+                    of: player.appeal.of,
+                  })}
                 </span>
               ) : (
                 player.me &&

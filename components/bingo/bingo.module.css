@@ -402,6 +402,84 @@ button.chip {
   color: var(--dim);
 }
 
+.players .name .markTag {
+  color: var(--sony);
+}
+.players .name .markTag[data-mark="done"] {
+  color: var(--af);
+}
+
+.appeals {
+  display: grid;
+  gap: 10px;
+}
+.appealCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--faint);
+}
+.appealCard[data-asked] {
+  border: 2px solid var(--sony);
+  background: rgba(240, 138, 0, 0.08);
+  animation: near 0.5s ease-out;
+}
+.appealCard p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.appealCard strong {
+  font: 600 22px / 1.1 var(--hud);
+  letter-spacing: 0.02em;
+}
+.appealCard[data-asked] .note {
+  color: var(--ink);
+}
+.appealTag {
+  padding: 5px 9px;
+  background: var(--faint);
+  color: #050606;
+  font: 700 11px / 1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.appealCard[data-asked] .appealTag {
+  background: var(--sony);
+}
+.appealVotes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.appealVotes .chip {
+  min-height: 44px;
+  padding: 0 8px;
+}
+.appealCard[data-asked] .chip {
+  border-color: var(--sony);
+  color: var(--ink);
+}
+
+.markStatus {
+  grid-column: 1 / -1;
+  font: 500 12px / 1.4 var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--af);
+}
+.markStatus[data-wait] {
+  color: var(--sony);
+}
+.btn[data-wait] {
+  background: none;
+  border-color: var(--sony);
+  color: var(--sony);
+}
+.btn[data-wait]:hover:not(:disabled) {
+  color: #050606;
+}
+
 .players .name .teamTag {
   color: var(--dim);
 }
@@ -1206,7 +1284,8 @@ button.chip {
     display: none;
   }
   .partyText b,
-  .near li {
+  .near li,
+  .appealCard[data-asked] {
     animation: none;
   }
   .floats span {
@@ -1235,7 +1314,8 @@ button.chip {
     align-items: start;
   }
   .game[data-playing] > .bar,
-  .game[data-playing] > .error {
+  .game[data-playing] > .error,
+  .game[data-playing] > .appeals {
     grid-column: 1 / -1;
   }
   .side {
@@ -1307,9 +1387,6 @@ button.chip {
   .answer .cover + strong {
     align-self: end;
     font-size: 24px;
-  }
-  .main[data-asked] .section {
-    order: -1;
   }
   .dock {
     position: fixed;

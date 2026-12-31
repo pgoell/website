@@ -312,6 +312,9 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
   const active = room.spin && !turning ? room.spin.color : null;
   const shown = room.song === "hidden" ? null : room.song;
   const waiting = room.players.filter((p) => !p.answered).length;
+  const appeals = room.players.flatMap((p, seat) =>
+    p.appeal?.state === "open" ? [{ p, seat, appeal: p.appeal }] : [],
+  );
 
   return (
     <Screen>
@@ -403,6 +406,20 @@ export function BingoTv({ locale, code }: { locale: string; code: string }) {
         <div className={s.near}>
           <OneAway players={room.players} />
         </div>
+        {appeals.length > 0 && (
+          <ul className={s.appeals} aria-live="polite">
+            {appeals.map(({ p, seat, appeal }) => (
+              <li key={seat}>
+                {t("tv.appeal", {
+                  name: p.name,
+                  guess: p.answer ?? t("room.noGuess"),
+                  cast: appeal.cast,
+                  of: appeal.of,
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
         <ol className={s.tiles} data-size={sizeFor(tiles.length)}>
           {tiles.map(({ players, card, i, left, marked }) => (
             <Tile

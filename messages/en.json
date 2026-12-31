@@ -457,7 +457,10 @@
           "denied": "Appeal denied",
           "yes": "Count it",
           "no": "Reject",
-          "pass": "Don't care"
+          "pass": "Don't care",
+          "tag": "Appeal",
+          "votes": "{cast} of {of} voted",
+          "wants": "{name} wants this to count"
         },
         "cardAppeal": "Your appeal is with the others.",
         "samePlayers": "Same players",
@@ -580,6 +583,15 @@
             "noSpotify": "Spotify is not set up on this server.",
             "failed": "Could not load the playlist. Try again."
           }
+        },
+        "markStatus": {
+          "choosing": "Still choosing a square: {names}",
+          "appeal": "Appeal open: {names}",
+          "ready": "All squares chosen. Ready to spin."
+        },
+        "mark": {
+          "pending": "choosing",
+          "done": "marked"
         }
       },
       "library": {
@@ -672,7 +684,8 @@
         "nobody": "Nobody got it",
         "link": "Show on a TV",
         "scan": "Scan to join",
-        "orType": "Or open {address} and type"
+        "orType": "Or open {address} and type",
+        "appeal": "Appeal: {name}, “{guess}”, {cast}/{of} voted"
       },
       "summary": {
         "won": "Round {round} goes to {names}",

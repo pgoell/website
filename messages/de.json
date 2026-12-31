@@ -457,7 +457,10 @@
           "denied": "Einspruch abgelehnt",
           "yes": "Zählt",
           "no": "Zählt nicht",
-          "pass": "Egal"
+          "pass": "Egal",
+          "tag": "Einspruch",
+          "votes": "{cast} von {of} abgestimmt",
+          "wants": "{name} möchte, dass es zählt"
         },
         "cardAppeal": "Dein Einspruch liegt bei den anderen.",
         "samePlayers": "Dieselben Mitspieler",
@@ -580,6 +583,15 @@
             "noSpotify": "Spotify ist auf diesem Server nicht eingerichtet.",
             "failed": "Die Playlist ließ sich nicht laden. Versuch es noch einmal."
           }
+        },
+        "markStatus": {
+          "choosing": "Wählt noch ein Feld: {names}",
+          "appeal": "Einspruch offen: {names}",
+          "ready": "Alle Felder gewählt. Bereit zum Drehen."
+        },
+        "mark": {
+          "pending": "wählt",
+          "done": "markiert"
         }
       },
       "library": {
@@ -672,7 +684,8 @@
         "nobody": "Niemand lag richtig",
         "link": "Auf dem Fernseher zeigen",
         "scan": "Scannen und mitspielen",
-        "orType": "Oder {address} öffnen und eingeben:"
+        "orType": "Oder {address} öffnen und eingeben:",
+        "appeal": "Einspruch: {name}, „{guess}“, {cast}/{of} abgestimmt"
       },
       "summary": {
         "won": "Runde {round} geht an {names}",
