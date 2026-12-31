@@ -102,16 +102,37 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: calc(var(--u) * 2);
   min-height: 0;
+  overflow: hidden;
+}
+.stage > :not(.dial) {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-width: 100%;
 }
 .dial {
   position: relative;
-  width: calc(var(--u) * 25);
+  flex: 0 1 calc(var(--u) * 25);
+  min-height: calc(var(--u) * 10);
+  max-width: 100%;
+  aspect-ratio: 1;
 }
 .dial > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
   width: 100%;
+  height: 100%;
+}
+.dial > div:first-child svg {
+  flex: 1 1 0;
+  min-height: 0;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 1;
 }
 .count {
   position: absolute;
@@ -149,9 +170,6 @@
 .stage:has(figure) {
   gap: calc(var(--u) * 1.2);
 }
-.stage:has(figure) .dial {
-  width: calc(var(--u) * 18);
-}
 .stage:has(figure) .now {
   min-height: 0;
 }
@@ -164,9 +182,13 @@
 .stage .now p span {
   font-size: calc(var(--u) * 1.1);
 }
-.stage .now p b,
-.stage .now p b[data-letters] {
+.stage .now p b {
   font-size: calc(var(--u) * 2.4);
+}
+.stage .now p b[data-letters] {
+  font-size: calc(var(--u) * 1.9);
+  line-height: 1.25;
+  letter-spacing: 0.08em;
 }
 .now {
   display: flex;
@@ -502,6 +524,19 @@
 .seats li span {
   color: var(--dim);
   font: 400 calc(var(--u) * 1.1) / 1.2 var(--mono);
+}
+
+.appeals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.6);
+}
+.appeals li {
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1);
+  border: calc(var(--u) * 0.2) solid var(--sony);
+  color: var(--sony);
+  font: 600 calc(var(--u) * 1.7) / 1.1 var(--hud);
+  letter-spacing: 0.02em;
 }
 
 /* ---------- one square short ---------- */

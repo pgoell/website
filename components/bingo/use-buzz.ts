@@ -12,6 +12,10 @@ export function useBuzz(room: RoomView | null, party: boolean) {
   const n = room?.spin?.n ?? null;
   const canMark = room?.song != null && (room.me?.open.length ?? 0) > 0;
   const missed = room?.me != null && gotIt(room.players) === false;
+  const asked =
+    room?.players.some(
+      (p) => !p.me && p.appeal?.state === "open" && p.appeal.mine === null,
+    ) ?? false;
   const near = room?.players.filter((p) => p.needs.length > 0).length ?? null;
   const was = useRef<{ n: number | null; near: number } | null>(null);
 
@@ -25,6 +29,10 @@ export function useBuzz(room: RoomView | null, party: boolean) {
   useEffect(() => {
     if (canMark) buzz([80, 60, 80]);
   }, [canMark]);
+
+  useEffect(() => {
+    if (asked) buzz([60, 40, 60]);
+  }, [asked]);
 
   useEffect(() => {
     if (missed) buzz(350);

@@ -6,12 +6,13 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { gotIt } from "@/lib/bingo/card";
 import { loadPlayerName } from "@/lib/bingo/client";
 import { CATEGORY, COLORS, type Color, NAME_MAX } from "@/lib/bingo/types";
+import { Appeals } from "./appeals";
 import s from "./bingo.module.css";
 import { BingoCard } from "./bingo-card";
 import { Countdown, Guess } from "./guess";
 import { HintLine } from "./hint-line";
 import { Joker } from "./joker";
-import { OneAway, Party, useParty } from "./party";
+import { OneAway, Party, useParty, useSideNames } from "./party";
 import { PickList } from "./pick-list";
 import { PlayerBar } from "./player-bar";
 import { Players } from "./players";
@@ -82,6 +83,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   } = useRoom(code);
   const { room, stage } = useStage(latest);
   const [party, endParty] = useParty(room);
+  const names = useSideNames();
   const player = usePlayer(code);
   const [name, setName] = useState("");
   const [copied, setCopied] = useState(false);
@@ -142,6 +144,15 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
     if (window.matchMedia("(max-width: 899px)").matches)
       top.current?.scrollIntoView();
   }, [moment, phase]);
+
+  const asked =
+    room?.players.some(
+      (p) => !p.me && p.appeal?.state === "open" && p.appeal.mine === null,
+    ) ?? false;
+  useEffect(() => {
+    if (asked && window.matchMedia("(max-width: 899px)").matches)
+      top.current?.scrollIntoView();
+  }, [asked]);
 
   const copy = async () => {
     await navigator.clipboard.writeText(window.location.href).catch(() => {});
@@ -274,14 +285,30 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
   // The colour this player guesses, which a joker changes.
   const active =
     room.spin && !turning ? (room.me?.color ?? room.spin.color) : null;
-  // Someone waits for this player's vote.
-  const asked = room.players.some(
-    (p) => !p.me && p.appeal?.state === "open" && p.appeal.mine === null,
-  );
   const me = room.players.find((p) => p.me);
   const shown = room.song === "hidden" ? null : room.song;
   const got = gotIt(room.players);
   const squares = room.rules.size ** 2;
+  const choosing = room.players.filter((p) => p.mark === "pending");
+  const appealing = room.players.filter((p) => p.appeal?.state === "open");
+  const waiting = choosing.length > 0 || appealing.length > 0;
+  const status =
+    room.host && active && shown && stage === "done"
+      ? waiting
+        ? [
+            choosing.length > 0 &&
+              t("room.markStatus.choosing", { names: names(choosing) }),
+            appealing.length > 0 &&
+              t("room.markStatus.appeal", {
+                names: appealing.map((p) => p.name).join(", "),
+              }),
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : room.players.some((p) => p.mark === "done")
+          ? t("room.markStatus.ready")
+          : null
+      : null;
 
   return (
     <div className={s.game} data-playing data-moment={moment} ref={top}>
@@ -299,6 +326,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         </button>
       </div>
       {problem}
+      <Appeals players={room.players} onVote={vote} />
       <OneAway players={room.players} />
 
       <div className={s.side}>
@@ -439,6 +467,15 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
             </div>
           ) : (
             <div className={`${s.actions} ${s.dock}`}>
+              {status && (
+                <p
+                  className={s.markStatus}
+                  data-wait={waiting || undefined}
+                  aria-live="polite"
+                >
+                  {status}
+                </p>
+              )}
               {listening || stage !== "done" ? (
                 <button
                   type="button"
@@ -454,6 +491,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
                 <button
                   type="button"
                   className={s.btn}
+                  data-wait={(status && waiting) || undefined}
                   onClick={() => {
                     player.wake();
                     // The last song ends here; the dial turns in silence.
@@ -482,7 +520,7 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
         <Key active={active} />
       </div>
 
-      <div className={s.main} data-asked={asked || undefined}>
+      <div className={s.main}>
         {room.me && (
           <div className={`${s.field} ${s.mine}`}>
             {me?.bingo && <p className={s.bingo}>{t("room.bingo")}</p>}
@@ -526,7 +564,6 @@ export function BingoRoom({ locale, code }: { locale: string; code: string }) {
           guesses={stage !== "done"}
           onJudge={room.host ? judge : undefined}
           onAppeal={appeal}
-          onVote={vote}
           onKick={room.host ? kick : undefined}
         />
         {room.host && (
