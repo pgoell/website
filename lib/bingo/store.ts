@@ -338,6 +338,19 @@ function openTo(
   );
 }
 
+function markOf(
+  room: RoomRow,
+  player: PlayerRow,
+  players: PlayerRow[],
+): "pending" | "done" | null {
+  if (room.phase !== "playing" || room.spin_color === null || hidden(room))
+    return null;
+  const open = openTo(room, player, players).length > 0;
+  const marked = player.marked_spin === room.spin_n;
+  if (room.song_id !== null) return open ? "pending" : marked ? "done" : null;
+  return marked && !open ? "done" : null;
+}
+
 /** Whose turn it is to pick: of those furthest behind anyone, not twice running. */
 function nextPicker(room: RoomRow, players: PlayerRow[]): string | null {
   const others = players.filter((p) => p.id !== room.picker);
@@ -523,6 +536,7 @@ export async function viewRoom(
       joker: p.joker?.spin === room.spin_n ? colorOf(room, p) : null,
       needs: p.card && p.marks ? needs(p.card, p.marks, rules.pattern) : [],
       appeal: appealOf(room, p, players, mine),
+      mark: markOf(room, p, players),
     })),
     spin,
     song: !room.song_id ? null : room.revealed ? songOf(room) : "hidden",

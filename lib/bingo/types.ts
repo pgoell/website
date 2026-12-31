@@ -217,6 +217,8 @@ export interface PlayerView {
   needs: Color[];
   /** Their appeal against the checker for this spin. */
   appeal: Appeal | null;
+  /** Whether they still need to mark a square for this spin, or already did. */
+  mark: "pending" | "done" | null;
 }
 
 /**

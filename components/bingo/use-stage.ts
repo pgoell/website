@@ -57,6 +57,7 @@ export function useStage(room: RoomView | null): {
         right: null,
         closest: false,
         appeal: null,
+        mark: null,
       })),
       pick: null,
       me: room.me && { ...room.me, open: [] },
