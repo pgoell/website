@@ -191,6 +191,20 @@ const MIGRATIONS: (string | ((tx: TransactionSql) => Promise<unknown>))[] = [
     -- The song of the current spin when it came from a playlist.
     ADD COLUMN spin_song jsonb;
   `,
+  `
+  -- Replace the remix linked for Rihanna's "Umbrella" with the original track.
+  INSERT INTO bingo.song (id, title, artist, year)
+    SELECT '49FYlytm3dAAraYgpoJZux', title, artist, year
+    FROM bingo.song WHERE id = '2QYtXNABoSIyVXV2kaITS3'
+    ON CONFLICT (id) DO NOTHING;
+  INSERT INTO bingo.song_genre (song_id, genre_id)
+    SELECT '49FYlytm3dAAraYgpoJZux', genre_id
+    FROM bingo.song_genre WHERE song_id = '2QYtXNABoSIyVXV2kaITS3'
+    ON CONFLICT DO NOTHING;
+  UPDATE bingo.room SET song_id = '49FYlytm3dAAraYgpoJZux'
+    WHERE song_id = '2QYtXNABoSIyVXV2kaITS3';
+  DELETE FROM bingo.song WHERE id = '2QYtXNABoSIyVXV2kaITS3';
+  `,
 ];
 
 /** Brings the bingo schema up to date. Safe to call from several processes. */

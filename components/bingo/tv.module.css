@@ -115,7 +115,7 @@
 .dial {
   position: relative;
   flex: 0 1 calc(var(--u) * 25);
-  min-height: calc(var(--u) * 10);
+  min-height: calc(var(--u) * 7);
   max-width: 100%;
   aspect-ratio: 1;
 }
@@ -158,26 +158,36 @@
   }
 }
 .stage figure {
-  --step: calc(var(--u) * 1.7);
+  --step: calc(var(--u) * 1.45);
   flex: none;
   width: 100%;
   font-size: calc(var(--u) * 1.2);
 }
 .stage figure b {
-  font-size: calc(var(--u) * 1.8);
+  bottom: 2px;
+  font-size: calc(var(--u) * 1.3);
+  line-height: 1;
 }
-/* Room for the line of years. */
+/* Room for the line of years, and for double-square badges. */
+.stage:has(.double) {
+  gap: calc(var(--u) * 1.4);
+}
 .stage:has(figure) {
-  gap: calc(var(--u) * 1.2);
+  gap: calc(var(--u) * 1);
 }
 .stage:has(figure) .now {
+  gap: calc(var(--u) * 0.5);
   min-height: 0;
+}
+.stage:has(figure) .now strong {
+  font-size: calc(var(--u) * 2.8);
 }
 .stage .now p {
   font-size: calc(var(--u) * 1.2);
 }
 .tv .double {
-  font-size: calc(var(--u) * 1.25);
+  padding: calc(var(--u) * 0.35) calc(var(--u) * 0.7);
+  font-size: calc(var(--u) * 1.2);
 }
 .stage .now p span {
   font-size: calc(var(--u) * 1.1);
@@ -218,6 +228,13 @@
   flex-direction: column;
   gap: calc(var(--u) * 1.4);
   min-height: 0;
+  overflow: hidden;
+}
+.board > :not(.tiles) {
+  flex: 0 0 auto;
+}
+.board:has(.winner, .appeals) {
+  gap: calc(var(--u) * 0.8);
 }
 .winner {
   padding: calc(var(--u) * 1) calc(var(--u) * 1.6);
@@ -237,21 +254,47 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: calc(var(--u) * 1.2);
-  align-content: center;
+  align-content: safe center;
+}
+.board:has(.winner, .appeals) .tiles {
+  --card: 8.5;
+  gap: calc(var(--u) * 0.8);
 }
 .tiles[data-size="m"] {
   --card: 6;
   gap: calc(var(--u) * 1);
+}
+.board:has(.winner, .appeals) .tiles[data-size="m"] {
+  --card: 4.8;
+}
+.board:has(.winner, .appeals) .tiles[data-size="m"] .tile {
+  padding: calc(var(--u) * 0.45);
+}
+.board:has(.winner, .appeals) .tiles[data-size="m"] .who {
+  gap: 0.15em;
+  font-size: calc(var(--u) * 1.1);
+}
+.board:has(.winner, .appeals) .tiles[data-size="m"] .who strong {
+  font-size: calc(var(--u) * 1.85);
+}
+.board:has(.winner, .appeals) .tiles[data-size="m"] .who small {
+  font-size: calc(var(--u) * 0.95);
 }
 .tiles[data-size="s"] {
   --card: 4.6;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: calc(var(--u) * 0.8);
 }
+.board:has(.winner, .appeals) .tiles[data-size="s"] {
+  --card: 3.8;
+}
 .tiles[data-size="xs"] {
   --card: 3.9;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: calc(var(--u) * 0.6);
+}
+.board:has(.winner, .appeals) .tiles[data-size="xs"] {
+  --card: 3.3;
 }
 .tile {
   position: relative;
